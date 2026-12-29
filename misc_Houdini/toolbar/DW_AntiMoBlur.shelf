@@ -1,0 +1,849 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shelfDocument>
+  <!-- This file contains definitions of shelves, toolbars, and tools.
+ It should not be hand-edited when it is being used by the application.
+ Note, that two definitions of the same element are not allowed in
+ a single file. -->
+
+  <tool name="DW_AntiMoBlur" label="DW Anti Motion Blur" icon="SOP_subnet">
+    <helpURL>operator:Sop/subnet</helpURL>
+    <toolMenuContext name="network">
+      <contextOpType>Sop/subnet</contextOpType>
+    </toolMenuContext>
+    <script scriptType="python"><![CDATA[
+import sys
+import toolutils
+
+outputitem = None
+inputindex = -1
+inputitem = None
+outputindex = -1
+
+num_args = 1
+h_extra_args = ''
+pane = toolutils.activePane(kwargs)
+if not isinstance(pane, hou.NetworkEditor):
+    pane = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
+    if pane is None:
+       hou.ui.displayMessage(
+               'Cannot create node: cannot find any network pane')
+       sys.exit(0)
+else: # We're creating this tool from the TAB menu inside a network editor
+    pane_node = pane.pwd()
+    if "outputnodename" in kwargs and "inputindex" in kwargs:
+        outputitem = pane_node.item(kwargs["outputnodename"])
+        inputindex = kwargs["inputindex"]
+        h_extra_args += 'set arg4 = "' + kwargs["outputnodename"] + '"\n'
+        h_extra_args += 'set arg5 = "' + str(inputindex) + '"\n'
+        num_args = 6
+    if "inputnodename" in kwargs and "outputindex" in kwargs:
+        inputitem = pane_node.item(kwargs["inputnodename"])
+        outputindex = kwargs["outputindex"]
+        h_extra_args += 'set arg6 = "' + kwargs["inputnodename"] + '"\n'
+        h_extra_args += 'set arg9 = "' + str(outputindex) + '"\n'
+        num_args = 9
+    if "autoplace" in kwargs:
+        autoplace = kwargs["autoplace"]
+    else:
+        autoplace = False
+    # If shift-clicked we want to auto append to the current
+    # node
+    if "shiftclick" in kwargs and kwargs["shiftclick"]:
+        if inputitem is None:
+            inputitem = pane.currentNode()
+            outputindex = 0
+    if "nodepositionx" in kwargs and             "nodepositiony" in kwargs:
+        try:
+            pos = [ float( kwargs["nodepositionx"] ),
+                    float( kwargs["nodepositiony"] )]
+        except:
+            pos = None
+    else:
+        pos = None
+
+    if not autoplace and not pane.listMode():
+        if pos is not None:
+            pass
+        elif outputitem is None:
+            pos = pane.selectPosition(inputitem, outputindex, None, -1)
+        else:
+            pos = pane.selectPosition(inputitem, outputindex,
+                                      outputitem, inputindex)
+
+    if pos is not None:
+        if "node_bbox" in kwargs:
+            size = kwargs["node_bbox"]
+            pos[0] -= size[0] / 2
+            pos[1] -= size[1] / 2
+        else:
+            pos[0] -= 0.573625
+            pos[1] -= 0.220625
+        h_extra_args += 'set arg2 = "' + str(pos[0]) + '"\n'
+        h_extra_args += 'set arg3 = "' + str(pos[1]) + '"\n'
+h_extra_args += 'set argc = "' + str(num_args) + '"\n'
+
+pane_node = pane.pwd()
+child_type = pane_node.childTypeCategory().nodeTypes()
+
+if 'subnet' not in child_type:
+   hou.ui.displayMessage(
+           'Cannot create node: incompatible pane network type')
+   sys.exit(0)
+
+# First clear the node selection
+pane_node.setSelected(False, True)
+
+h_path = pane_node.path()
+h_preamble = 'set arg1 = "' + h_path + '"\n'
+h_cmd = r'''
+if ($argc < 2 || "$arg2" == "") then
+   set arg2 = 0
+endif
+if ($argc < 3 || "$arg3" == "") then
+   set arg3 = 0
+endif
+# Automatically generated script
+# $arg1 - the path to add this node
+# $arg2 - x position of the tile
+# $arg3 - y position of the tile
+# $arg4 - input node to wire to
+# $arg5 - which input to wire to
+# $arg6 - output node to wire to
+# $arg7 - the type of this node
+# $arg8 - the node is an indirect input
+# $arg9 - index of output from $arg6
+
+\set noalias = 1
+set saved_path = `execute("oppwf")`
+opcf $arg1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation (Sop/subnet)
+set _obj_geo1_counter_motion_blur_v_compensation = `run("opadd -e -n -v subnet counter_motion_blur_v_compensation")`
+oplocate -x `$arg2 + 0` -y `$arg3 + 0` $_obj_geo1_counter_motion_blur_v_compensation
+opspareds '    parm {         name    "label1"         baseparm         label   "Input #1 Label"         invisible         export  all     }     parm {         name    "label2"         baseparm         label   "Input #2 Label"         invisible         export  all     }     parm {         name    "label3"         baseparm         label   "Input #3 Label"         invisible         export  all     }     parm {         name    "label4"         baseparm         label   "Input #4 Label"         invisible         export  all     }     parm {         name    "multiply_incoming_v"         label   "Multiplier Incoming v"         type    float         default { "1" }         range   { 0 5 }         parmtag { "autoscope" "0000000000000000" }         parmtag { "script_callback_language" "python" }     }     parm {         name    "camera"         label   "Camera"         type    oppath         default { "" }         parmtag { "opfilter" "!!OBJ/CAMERA!!" }         parmtag { "oprelative" "." }         parmtag { "script_callback_language" "python" }     }     parm {         name    "shutter"         label   "Shutter"         type    float         joinnext         default { "0.5" }         range   { 0! 1 }         parmtag { "script_callback_language" "python" }     }     parm {         name    "method"         label   "Label"         type    ordinal         nolabel         default { "0" }         menu {             "0" "Start on frame"             "1" "Centered"             "2" "End on frame"         }         parmtag { "script_callback_language" "python" }     }     parm {         name    "damping_amount"         label   "Damping Amount"         type    float         default { "1" }         range   { 0 1 }         parmtag { "script_callback_language" "python" }     } ' $_obj_geo1_counter_motion_blur_v_compensation
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation camera
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F 'chsop("../camera")' $_obj_geo1_counter_motion_blur_v_compensation/camera
+chblockend
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation multiply_incoming_v ( 0 ) camera ( camera ) shutter ( 0.25 ) method ( 2 )
+opset -d on -r on -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation
+opcf $_obj_geo1_counter_motion_blur_v_compensation
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_to_NDC (Sop/attribvop)
+set _obj_geo1_counter_motion_blur_v_compensation_to_NDC = `run("opadd -e -n -v attribvop to_NDC")`
+oplocate -x `$arg2 + 8.2167899999999996` -y `$arg3 + -3.3336399999999999` $_obj_geo1_counter_motion_blur_v_compensation_to_NDC
+opspareds '    parm {         name    "bindgroup"         baseparm         label   "Group"         export  none         bindselector uvselect "Modify Points"             "Select the points to affect and press Enter to complete."             0 1 0xffffffff 0 bindgrouptype 0     }     parm {         name    "bindgrouptype"         baseparm         label   "Group Type"         export  none     }     parm {         name    "bindclass"         baseparm         label   "Run Over"         export  none     }     parm {         name    "vex_numcount"         baseparm         label   "Number Count"         export  none     }     parm {         name    "vex_threadjobsize"         baseparm         label   "Thread Job Size"         export  none     }     group {         name    "stdswitcher3"         label   "Vex Setup"         grouptag { "sidefx::switcher" "stdswitcher" }          parm {             name    "vexsrc"             baseparm             label   "Vex Source"             export  all         }         parm {             name    "shoppath"             baseparm             label   "Shop Path"             export  all         }         parm {             name    "script"             baseparm             label   "Script"             export  all         }         parm {             name    "clear"             baseparm             label   "Re-load VEX Functions"             export  all         }         parm {             name    "vexsnippet"             baseparm             label   "Snippet"             export  none         }         parm {             name    "vex_strict"             baseparm             label   "Enforce Prototypes"             export  none         }         parm {             name    "vex_exportlist"             baseparm             label   "Attributes to Create"             export  none         }         parm {             name    "vop_compiler"             baseparm             label   "Compiler"             export  none         }         parm {             name    "vop_forcecompile"             baseparm             label   "Force Compile"             export  none         }         parm {             name    "vex_cwdpath"             baseparm             label   "Evaluation Node Path"             export  none         }         parm {             name    "vex_outputmask"             baseparm             label   "Export Parameters"             export  none         }         parm {             name    "vex_multithread"             baseparm             label   "Enable Multithreading"             export  none         }     }      group {         name    "stdswitcher3_1"         label   "Attribute Bindings"          parm {             name    "vex_precision"             baseparm             label   "VEX Precision"             export  none         }         parm {             name    "autobind"             baseparm             label   "Autobind by Name"             export  none         }         multiparm {             name    "bindings"             label    "Number of Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindname#"                 baseparm                 label   "Attribute Name"                 export  none             }             parm {                 name    "bindparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "groupautobind"             baseparm             label   "Autobind Groups by Name"             export  none         }         multiparm {             name    "groupbindings"             label    "Group Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindgroupname#"                 baseparm                 label   "Group Name"                 export  none             }             parm {                 name    "bindgroupparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "vex_updatenmls"             baseparm             label   "Update Normals If Displaced"             export  none         }         parm {             name    "vex_matchattrib"             baseparm             label   "Attribute to Match"             export  none         }         parm {             name    "vex_inplace"             baseparm             label   "Compute Results In Place"             export  none         }         parm {             name    "vex_selectiongroup"             baseparm             label   "Output Selection Group"             export  none         }     }      parm {         name    "ptnum"         label   "Point Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vtxnum"         label   "Vertex Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "primnum"         label   "Primitive Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "id"         label   "Id"         type    integer         invisible         default { "-1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numpt"         label   "Number of Points"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numvtx"         label   "Number of Vertices"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numprim"         label   "Number of Prims"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Time"         label   "Time"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "TimeInc"         label   "Time Inc"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Frame"         label   "Frame"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "life"         label   "Life"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "age"         label   "Age"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput2"         label   "Second Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput3"         label   "Third Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput4"         label   "Fourth Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput1"         label   "First Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "uv"         label   "UV"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "P"         label   "P"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "v"         label   "Velocity"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "force"         label   "Force"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Cd"         label   "Cd"         type    float         invisible         size    3         default { "1" "1" "1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "N"         label   "N"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "camera"         label   "Camera Name"         type    string         default { "/obj/cam1" }         parmtag { "opfilter" "/obj/camera" }         parmtag { "oprelative" "." }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vex_strictvariables"         baseparm         label   "Standard Variable Names Only"         export  none     } ' $_obj_geo1_counter_motion_blur_v_compensation_to_NDC
+opparm $_obj_geo1_counter_motion_blur_v_compensation_to_NDC  bindings ( 0 ) groupbindings ( 0 )
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_to_NDC camera ( '`chs("../camera")`' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_to_NDC
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_to_NDC
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_to_NDC
+opcf $_obj_geo1_counter_motion_blur_v_compensation_to_NDC
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopglobal1 (Vop/geometryvopglobal::2.0)
+set _obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopglobal1 = `run("opadd -e -n -v geometryvopglobal::2.0 geometryvopglobal1")`
+oplocate -x `$arg2 + 1.9057900000000001` -y `$arg3 + 1.97631` $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopglobal1
+opset -d on -r on -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopglobal1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopglobal1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopglobal1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopoutput1 (Vop/geometryvopoutput)
+set _obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopoutput1 = `run("opadd -e -n -v geometryvopoutput geometryvopoutput1")`
+oplocate -x `$arg2 + 15.023400000000001` -y `$arg3 + -0.25885200000000003` $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopoutput1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopoutput1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopoutput1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopoutput1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_tondcgeo1 (Vop/tondcgeo)
+set _obj_geo1_counter_motion_blur_v_compensation_to_NDC_tondcgeo1 = `run("opadd -e -n -v tondcgeo tondcgeo1")`
+oplocate -x `$arg2 + 8.4999000000000002` -y `$arg3 + -0.1298` $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_tondcgeo1
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_tondcgeo1 camera
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F 'chs(\'../camera/stringdef\')' $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_tondcgeo1/camera
+chblockend
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_tondcgeo1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_tondcgeo1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_tondcgeo1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_camera (Vop/parameter)
+set _obj_geo1_counter_motion_blur_v_compensation_to_NDC_camera = `run("opadd -e -n -v parameter camera")`
+oplocate -x `$arg2 + 6.4999000000000002` -y `$arg3 + -0.1298` $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_camera
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_camera parmname ( camera ) parmlabel ( 'Camera Name' ) parmtype ( string ) stringdef ( /obj/cam1 ) exportcontext ( cvex ) tags ( 'key_value_dict:{"opfilter":"/obj/camera","oprelative":"."}' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e off -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_camera
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_camera
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_camera
+opcf ..
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC (Sop/attribvop)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC = `run("opadd -e -n -v attribvop from_NDC")`
+oplocate -x `$arg2 + 6.3438699999999999` -y `$arg3 + -6.66561` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC
+opspareds '    parm {         name    "bindgroup"         baseparm         label   "Group"         export  none         bindselector uvselect "Modify Points"             "Select the points to affect and press Enter to complete."             0 1 0xffffffff 0 bindgrouptype 0     }     parm {         name    "bindgrouptype"         baseparm         label   "Group Type"         export  none     }     parm {         name    "bindclass"         baseparm         label   "Run Over"         export  none     }     parm {         name    "vex_numcount"         baseparm         label   "Number Count"         export  none     }     parm {         name    "vex_threadjobsize"         baseparm         label   "Thread Job Size"         export  none     }     group {         name    "stdswitcher3"         label   "Vex Setup"         grouptag { "sidefx::switcher" "stdswitcher" }          parm {             name    "vexsrc"             baseparm             label   "Vex Source"             export  all         }         parm {             name    "shoppath"             baseparm             label   "Shop Path"             export  all         }         parm {             name    "script"             baseparm             label   "Script"             export  all         }         parm {             name    "clear"             baseparm             label   "Re-load VEX Functions"             export  all         }         parm {             name    "vexsnippet"             baseparm             label   "Snippet"             export  none         }         parm {             name    "vex_strict"             baseparm             label   "Enforce Prototypes"             export  none         }         parm {             name    "vex_exportlist"             baseparm             label   "Attributes to Create"             export  none         }         parm {             name    "vop_compiler"             baseparm             label   "Compiler"             export  none         }         parm {             name    "vop_forcecompile"             baseparm             label   "Force Compile"             export  none         }         parm {             name    "vex_cwdpath"             baseparm             label   "Evaluation Node Path"             export  none         }         parm {             name    "vex_outputmask"             baseparm             label   "Export Parameters"             export  none         }         parm {             name    "vex_multithread"             baseparm             label   "Enable Multithreading"             export  none         }     }      group {         name    "stdswitcher3_1"         label   "Attribute Bindings"          parm {             name    "vex_precision"             baseparm             label   "VEX Precision"             export  none         }         parm {             name    "autobind"             baseparm             label   "Autobind by Name"             export  none         }         multiparm {             name    "bindings"             label    "Number of Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindname#"                 baseparm                 label   "Attribute Name"                 export  none             }             parm {                 name    "bindparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "groupautobind"             baseparm             label   "Autobind Groups by Name"             export  none         }         multiparm {             name    "groupbindings"             label    "Group Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindgroupname#"                 baseparm                 label   "Group Name"                 export  none             }             parm {                 name    "bindgroupparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "vex_updatenmls"             baseparm             label   "Update Normals If Displaced"             export  none         }         parm {             name    "vex_matchattrib"             baseparm             label   "Attribute to Match"             export  none         }         parm {             name    "vex_inplace"             baseparm             label   "Compute Results In Place"             export  none         }         parm {             name    "vex_selectiongroup"             baseparm             label   "Output Selection Group"             export  none         }     }      parm {         name    "ptnum"         label   "Point Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vtxnum"         label   "Vertex Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "primnum"         label   "Primitive Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "id"         label   "Id"         type    integer         invisible         default { "-1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numpt"         label   "Number of Points"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numvtx"         label   "Number of Vertices"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numprim"         label   "Number of Prims"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Time"         label   "Time"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "TimeInc"         label   "Time Inc"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Frame"         label   "Frame"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "life"         label   "Life"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "age"         label   "Age"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput2"         label   "Second Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput3"         label   "Third Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput4"         label   "Fourth Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput1"         label   "First Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "uv"         label   "UV"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "P"         label   "P"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "v"         label   "Velocity"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "force"         label   "Force"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Cd"         label   "Cd"         type    float         invisible         size    3         default { "1" "1" "1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "N"         label   "N"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "camera"         label   "Camera Name"         type    string         default { "/obj/cam1" }         parmtag { "opfilter" "/obj/camera" }         parmtag { "oprelative" "." }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vex_strictvariables"         baseparm         label   "Standard Variable Names Only"         export  none     } ' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC
+opparm $_obj_geo1_counter_motion_blur_v_compensation_from_NDC  bindings ( 0 ) groupbindings ( 0 )
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC camera ( '`chs("../camera")`' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopglobal1 (Vop/geometryvopglobal::2.0)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopglobal1 = `run("opadd -e -n -v geometryvopglobal::2.0 geometryvopglobal1")`
+oplocate -x `$arg2 + 4.4293899999999997` -y `$arg3 + 1.97631` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopglobal1
+opset -d on -r on -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopglobal1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopglobal1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopglobal1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopoutput1 (Vop/geometryvopoutput)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopoutput1 = `run("opadd -e -n -v geometryvopoutput geometryvopoutput1")`
+oplocate -x `$arg2 + 17.547000000000001` -y `$arg3 + -0.25885200000000003` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopoutput1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopoutput1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopoutput1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopoutput1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_camera (Vop/parameter)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC_camera = `run("opadd -e -n -v parameter camera")`
+oplocate -x `$arg2 + 8.2316599999999998` -y `$arg3 + -1.8536900000000001` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_camera
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_camera parmname ( camera ) parmlabel ( 'Camera Name' ) parmtype ( string ) stringdef ( /obj/cam1 ) exportcontext ( cvex ) tags ( 'key_value_dict:{"opfilter":"/obj/camera","oprelative":"."}' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_camera
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_camera
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_camera
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_fromndcgeo1 (Vop/fromndcgeo)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC_fromndcgeo1 = `run("opadd -e -n -v fromndcgeo fromndcgeo1")`
+oplocate -x `$arg2 + 12.2142` -y `$arg3 + 4.3011900000000001` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_fromndcgeo1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_fromndcgeo1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_fromndcgeo1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_fromndcgeo1
+opcf ..
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1 (Sop/attribvop)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC1 = `run("opadd -e -n -v attribvop from_NDC1")`
+oplocate -x `$arg2 + 11.808999999999999` -y `$arg3 + -6.66561` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1
+opspareds '    parm {         name    "bindgroup"         baseparm         label   "Group"         export  none         bindselector uvselect "Modify Points"             "Select the points to affect and press Enter to complete."             0 1 0xffffffff 0 bindgrouptype 0     }     parm {         name    "bindgrouptype"         baseparm         label   "Group Type"         export  none     }     parm {         name    "bindclass"         baseparm         label   "Run Over"         export  none     }     parm {         name    "vex_numcount"         baseparm         label   "Number Count"         export  none     }     parm {         name    "vex_threadjobsize"         baseparm         label   "Thread Job Size"         export  none     }     group {         name    "stdswitcher3"         label   "Vex Setup"         grouptag { "sidefx::switcher" "stdswitcher" }          parm {             name    "vexsrc"             baseparm             label   "Vex Source"             export  all         }         parm {             name    "shoppath"             baseparm             label   "Shop Path"             export  all         }         parm {             name    "script"             baseparm             label   "Script"             export  all         }         parm {             name    "clear"             baseparm             label   "Re-load VEX Functions"             export  all         }         parm {             name    "vexsnippet"             baseparm             label   "Snippet"             export  none         }         parm {             name    "vex_strict"             baseparm             label   "Enforce Prototypes"             export  none         }         parm {             name    "vex_exportlist"             baseparm             label   "Attributes to Create"             export  none         }         parm {             name    "vop_compiler"             baseparm             label   "Compiler"             export  none         }         parm {             name    "vop_forcecompile"             baseparm             label   "Force Compile"             export  none         }         parm {             name    "vex_cwdpath"             baseparm             label   "Evaluation Node Path"             export  none         }         parm {             name    "vex_outputmask"             baseparm             label   "Export Parameters"             export  none         }         parm {             name    "vex_multithread"             baseparm             label   "Enable Multithreading"             export  none         }     }      group {         name    "stdswitcher3_1"         label   "Attribute Bindings"          parm {             name    "vex_precision"             baseparm             label   "VEX Precision"             export  none         }         parm {             name    "autobind"             baseparm             label   "Autobind by Name"             export  none         }         multiparm {             name    "bindings"             label    "Number of Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindname#"                 baseparm                 label   "Attribute Name"                 export  none             }             parm {                 name    "bindparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "groupautobind"             baseparm             label   "Autobind Groups by Name"             export  none         }         multiparm {             name    "groupbindings"             label    "Group Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindgroupname#"                 baseparm                 label   "Group Name"                 export  none             }             parm {                 name    "bindgroupparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "vex_updatenmls"             baseparm             label   "Update Normals If Displaced"             export  none         }         parm {             name    "vex_matchattrib"             baseparm             label   "Attribute to Match"             export  none         }         parm {             name    "vex_inplace"             baseparm             label   "Compute Results In Place"             export  none         }         parm {             name    "vex_selectiongroup"             baseparm             label   "Output Selection Group"             export  none         }     }      parm {         name    "ptnum"         label   "Point Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vtxnum"         label   "Vertex Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "primnum"         label   "Primitive Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "id"         label   "Id"         type    integer         invisible         default { "-1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numpt"         label   "Number of Points"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numvtx"         label   "Number of Vertices"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numprim"         label   "Number of Prims"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Time"         label   "Time"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "TimeInc"         label   "Time Inc"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Frame"         label   "Frame"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "life"         label   "Life"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "age"         label   "Age"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput2"         label   "Second Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput3"         label   "Third Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput4"         label   "Fourth Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput1"         label   "First Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "uv"         label   "UV"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "P"         label   "P"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "v"         label   "Velocity"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "force"         label   "Force"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Cd"         label   "Cd"         type    float         invisible         size    3         default { "1" "1" "1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "N"         label   "N"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "camera"         label   "Camera Name"         type    string         default { "/obj/cam1" }         parmtag { "opfilter" "/obj/camera" }         parmtag { "oprelative" "." }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vex_strictvariables"         baseparm         label   "Standard Variable Names Only"         export  none     } ' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1
+opparm $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1  bindings ( 0 ) groupbindings ( 0 )
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1 camera ( '`chs("../camera")`' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopglobal1 (Vop/geometryvopglobal::2.0)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopglobal1 = `run("opadd -e -n -v geometryvopglobal::2.0 geometryvopglobal1")`
+oplocate -x `$arg2 + 4.4293899999999997` -y `$arg3 + 1.97631` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopglobal1
+opset -d on -r on -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopglobal1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopglobal1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopglobal1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopoutput1 (Vop/geometryvopoutput)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopoutput1 = `run("opadd -e -n -v geometryvopoutput geometryvopoutput1")`
+oplocate -x `$arg2 + 17.547000000000001` -y `$arg3 + -0.25885200000000003` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopoutput1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopoutput1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopoutput1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopoutput1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_camera (Vop/parameter)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC1_camera = `run("opadd -e -n -v parameter camera")`
+oplocate -x `$arg2 + 8.2316599999999998` -y `$arg3 + -1.8536900000000001` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_camera
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_camera parmname ( camera ) parmlabel ( 'Camera Name' ) parmtype ( string ) stringdef ( /obj/cam1 ) exportcontext ( cvex ) tags ( 'key_value_dict:{"opfilter":"/obj/camera","oprelative":"."}' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_camera
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_camera
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_camera
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_fromndcgeo1 (Vop/fromndcgeo)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC1_fromndcgeo1 = `run("opadd -e -n -v fromndcgeo fromndcgeo1")`
+oplocate -x `$arg2 + 12.2142` -y `$arg3 + 4.3011900000000001` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_fromndcgeo1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_fromndcgeo1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_fromndcgeo1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_fromndcgeo1
+opcf ..
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2 (Sop/attribvop)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC2 = `run("opadd -e -n -v attribvop from_NDC2")`
+oplocate -x `$arg2 + 19.619299999999999` -y `$arg3 + -6.4678599999999999` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2
+opspareds '    parm {         name    "bindgroup"         baseparm         label   "Group"         export  none         bindselector uvselect "Modify Points"             "Select the points to affect and press Enter to complete."             0 1 0xffffffff 0 bindgrouptype 0     }     parm {         name    "bindgrouptype"         baseparm         label   "Group Type"         export  none     }     parm {         name    "bindclass"         baseparm         label   "Run Over"         export  none     }     parm {         name    "vex_numcount"         baseparm         label   "Number Count"         export  none     }     parm {         name    "vex_threadjobsize"         baseparm         label   "Thread Job Size"         export  none     }     group {         name    "stdswitcher3"         label   "Vex Setup"         grouptag { "sidefx::switcher" "stdswitcher" }          parm {             name    "vexsrc"             baseparm             label   "Vex Source"             export  all         }         parm {             name    "shoppath"             baseparm             label   "Shop Path"             export  all         }         parm {             name    "script"             baseparm             label   "Script"             export  all         }         parm {             name    "clear"             baseparm             label   "Re-load VEX Functions"             export  all         }         parm {             name    "vexsnippet"             baseparm             label   "Snippet"             export  none         }         parm {             name    "vex_strict"             baseparm             label   "Enforce Prototypes"             export  none         }         parm {             name    "vex_exportlist"             baseparm             label   "Attributes to Create"             export  none         }         parm {             name    "vop_compiler"             baseparm             label   "Compiler"             export  none         }         parm {             name    "vop_forcecompile"             baseparm             label   "Force Compile"             export  none         }         parm {             name    "vex_cwdpath"             baseparm             label   "Evaluation Node Path"             export  none         }         parm {             name    "vex_outputmask"             baseparm             label   "Export Parameters"             export  none         }         parm {             name    "vex_multithread"             baseparm             label   "Enable Multithreading"             export  none         }     }      group {         name    "stdswitcher3_1"         label   "Attribute Bindings"          parm {             name    "vex_precision"             baseparm             label   "VEX Precision"             export  none         }         parm {             name    "autobind"             baseparm             label   "Autobind by Name"             export  none         }         multiparm {             name    "bindings"             label    "Number of Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindname#"                 baseparm                 label   "Attribute Name"                 export  none             }             parm {                 name    "bindparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "groupautobind"             baseparm             label   "Autobind Groups by Name"             export  none         }         multiparm {             name    "groupbindings"             label    "Group Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindgroupname#"                 baseparm                 label   "Group Name"                 export  none             }             parm {                 name    "bindgroupparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "vex_updatenmls"             baseparm             label   "Update Normals If Displaced"             export  none         }         parm {             name    "vex_matchattrib"             baseparm             label   "Attribute to Match"             export  none         }         parm {             name    "vex_inplace"             baseparm             label   "Compute Results In Place"             export  none         }         parm {             name    "vex_selectiongroup"             baseparm             label   "Output Selection Group"             export  none         }     }      parm {         name    "ptnum"         label   "Point Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vtxnum"         label   "Vertex Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "primnum"         label   "Primitive Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "id"         label   "Id"         type    integer         invisible         default { "-1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numpt"         label   "Number of Points"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numvtx"         label   "Number of Vertices"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numprim"         label   "Number of Prims"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Time"         label   "Time"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "TimeInc"         label   "Time Inc"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Frame"         label   "Frame"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "life"         label   "Life"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "age"         label   "Age"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput2"         label   "Second Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput3"         label   "Third Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput4"         label   "Fourth Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput1"         label   "First Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "uv"         label   "UV"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "P"         label   "P"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "v"         label   "Velocity"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "force"         label   "Force"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Cd"         label   "Cd"         type    float         invisible         size    3         default { "1" "1" "1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "N"         label   "N"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "camera"         label   "Camera Name"         type    string         default { "/obj/cam1" }         parmtag { "opfilter" "/obj/camera" }         parmtag { "oprelative" "." }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vex_strictvariables"         baseparm         label   "Standard Variable Names Only"         export  none     } ' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2
+opparm $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2  bindings ( 0 ) groupbindings ( 0 )
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2 camera ( '`chs("../camera")`' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopglobal1 (Vop/geometryvopglobal::2.0)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopglobal1 = `run("opadd -e -n -v geometryvopglobal::2.0 geometryvopglobal1")`
+oplocate -x `$arg2 + 4.4293899999999997` -y `$arg3 + 1.97631` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopglobal1
+opset -d on -r on -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopglobal1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopglobal1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopglobal1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopoutput1 (Vop/geometryvopoutput)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopoutput1 = `run("opadd -e -n -v geometryvopoutput geometryvopoutput1")`
+oplocate -x `$arg2 + 17.547000000000001` -y `$arg3 + -0.25885200000000003` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopoutput1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopoutput1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopoutput1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopoutput1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_camera (Vop/parameter)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC2_camera = `run("opadd -e -n -v parameter camera")`
+oplocate -x `$arg2 + 8.2316599999999998` -y `$arg3 + -1.8536900000000001` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_camera
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_camera parmname ( camera ) parmlabel ( 'Camera Name' ) parmtype ( string ) stringdef ( /obj/cam1 ) exportcontext ( cvex ) tags ( 'key_value_dict:{"opfilter":"/obj/camera","oprelative":"."}' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_camera
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_camera
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_camera
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_fromndcgeo1 (Vop/fromndcgeo)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC2_fromndcgeo1 = `run("opadd -e -n -v fromndcgeo fromndcgeo1")`
+oplocate -x `$arg2 + 12.2142` -y `$arg3 + 4.3011900000000001` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_fromndcgeo1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_fromndcgeo1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_fromndcgeo1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_fromndcgeo1
+opcf ..
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3 (Sop/attribvop)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC3 = `run("opadd -e -n -v attribvop from_NDC3")`
+oplocate -x `$arg2 + 25.084399999999999` -y `$arg3 + -6.4678599999999999` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3
+opspareds '    parm {         name    "bindgroup"         baseparm         label   "Group"         export  none         bindselector uvselect "Modify Points"             "Select the points to affect and press Enter to complete."             0 1 0xffffffff 0 bindgrouptype 0     }     parm {         name    "bindgrouptype"         baseparm         label   "Group Type"         export  none     }     parm {         name    "bindclass"         baseparm         label   "Run Over"         export  none     }     parm {         name    "vex_numcount"         baseparm         label   "Number Count"         export  none     }     parm {         name    "vex_threadjobsize"         baseparm         label   "Thread Job Size"         export  none     }     group {         name    "stdswitcher3"         label   "Vex Setup"         grouptag { "sidefx::switcher" "stdswitcher" }          parm {             name    "vexsrc"             baseparm             label   "Vex Source"             export  all         }         parm {             name    "shoppath"             baseparm             label   "Shop Path"             export  all         }         parm {             name    "script"             baseparm             label   "Script"             export  all         }         parm {             name    "clear"             baseparm             label   "Re-load VEX Functions"             export  all         }         parm {             name    "vexsnippet"             baseparm             label   "Snippet"             export  none         }         parm {             name    "vex_strict"             baseparm             label   "Enforce Prototypes"             export  none         }         parm {             name    "vex_exportlist"             baseparm             label   "Attributes to Create"             export  none         }         parm {             name    "vop_compiler"             baseparm             label   "Compiler"             export  none         }         parm {             name    "vop_forcecompile"             baseparm             label   "Force Compile"             export  none         }         parm {             name    "vex_cwdpath"             baseparm             label   "Evaluation Node Path"             export  none         }         parm {             name    "vex_outputmask"             baseparm             label   "Export Parameters"             export  none         }         parm {             name    "vex_multithread"             baseparm             label   "Enable Multithreading"             export  none         }     }      group {         name    "stdswitcher3_1"         label   "Attribute Bindings"          parm {             name    "vex_precision"             baseparm             label   "VEX Precision"             export  none         }         parm {             name    "autobind"             baseparm             label   "Autobind by Name"             export  none         }         multiparm {             name    "bindings"             label    "Number of Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindname#"                 baseparm                 label   "Attribute Name"                 export  none             }             parm {                 name    "bindparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "groupautobind"             baseparm             label   "Autobind Groups by Name"             export  none         }         multiparm {             name    "groupbindings"             label    "Group Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindgroupname#"                 baseparm                 label   "Group Name"                 export  none             }             parm {                 name    "bindgroupparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "vex_updatenmls"             baseparm             label   "Update Normals If Displaced"             export  none         }         parm {             name    "vex_matchattrib"             baseparm             label   "Attribute to Match"             export  none         }         parm {             name    "vex_inplace"             baseparm             label   "Compute Results In Place"             export  none         }         parm {             name    "vex_selectiongroup"             baseparm             label   "Output Selection Group"             export  none         }     }      parm {         name    "ptnum"         label   "Point Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vtxnum"         label   "Vertex Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "primnum"         label   "Primitive Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "id"         label   "Id"         type    integer         invisible         default { "-1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numpt"         label   "Number of Points"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numvtx"         label   "Number of Vertices"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numprim"         label   "Number of Prims"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Time"         label   "Time"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "TimeInc"         label   "Time Inc"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Frame"         label   "Frame"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "life"         label   "Life"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "age"         label   "Age"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput2"         label   "Second Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput3"         label   "Third Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput4"         label   "Fourth Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput1"         label   "First Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "uv"         label   "UV"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "P"         label   "P"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "v"         label   "Velocity"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "force"         label   "Force"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Cd"         label   "Cd"         type    float         invisible         size    3         default { "1" "1" "1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "N"         label   "N"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "camera"         label   "Camera Name"         type    string         default { "/obj/cam1" }         parmtag { "opfilter" "/obj/camera" }         parmtag { "oprelative" "." }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vex_strictvariables"         baseparm         label   "Standard Variable Names Only"         export  none     } ' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3
+opparm $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3  bindings ( 0 ) groupbindings ( 0 )
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3 camera ( '`chs("../camera")`' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopglobal1 (Vop/geometryvopglobal::2.0)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopglobal1 = `run("opadd -e -n -v geometryvopglobal::2.0 geometryvopglobal1")`
+oplocate -x `$arg2 + 4.4293899999999997` -y `$arg3 + 1.97631` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopglobal1
+opset -d on -r on -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopglobal1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopglobal1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopglobal1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopoutput1 (Vop/geometryvopoutput)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopoutput1 = `run("opadd -e -n -v geometryvopoutput geometryvopoutput1")`
+oplocate -x `$arg2 + 17.547000000000001` -y `$arg3 + -0.25885200000000003` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopoutput1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopoutput1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopoutput1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopoutput1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_camera (Vop/parameter)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC3_camera = `run("opadd -e -n -v parameter camera")`
+oplocate -x `$arg2 + 8.2316599999999998` -y `$arg3 + -1.8536900000000001` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_camera
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_camera parmname ( camera ) parmlabel ( 'Camera Name' ) parmtype ( string ) stringdef ( /obj/cam1 ) exportcontext ( cvex ) tags ( 'key_value_dict:{"opfilter":"/obj/camera","oprelative":"."}' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_camera
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_camera
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_camera
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_fromndcgeo1 (Vop/fromndcgeo)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC3_fromndcgeo1 = `run("opadd -e -n -v fromndcgeo fromndcgeo1")`
+oplocate -x `$arg2 + 12.2142` -y `$arg3 + 4.3011900000000001` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_fromndcgeo1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_fromndcgeo1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_fromndcgeo1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_fromndcgeo1
+opcf ..
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4 (Sop/attribvop)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC4 = `run("opadd -e -n -v attribvop from_NDC4")`
+oplocate -x `$arg2 + -2.3535499999999998` -y `$arg3 + -7.2920699999999998` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4
+opspareds '    parm {         name    "bindgroup"         baseparm         label   "Group"         export  none         bindselector uvselect "Modify Points"             "Select the points to affect and press Enter to complete."             0 1 0xffffffff 0 bindgrouptype 0     }     parm {         name    "bindgrouptype"         baseparm         label   "Group Type"         export  none     }     parm {         name    "bindclass"         baseparm         label   "Run Over"         export  none     }     parm {         name    "vex_numcount"         baseparm         label   "Number Count"         export  none     }     parm {         name    "vex_threadjobsize"         baseparm         label   "Thread Job Size"         export  none     }     group {         name    "stdswitcher3"         label   "Vex Setup"         grouptag { "sidefx::switcher" "stdswitcher" }          parm {             name    "vexsrc"             baseparm             label   "Vex Source"             export  all         }         parm {             name    "shoppath"             baseparm             label   "Shop Path"             export  all         }         parm {             name    "script"             baseparm             label   "Script"             export  all         }         parm {             name    "clear"             baseparm             label   "Re-load VEX Functions"             export  all         }         parm {             name    "vexsnippet"             baseparm             label   "Snippet"             export  none         }         parm {             name    "vex_strict"             baseparm             label   "Enforce Prototypes"             export  none         }         parm {             name    "vex_exportlist"             baseparm             label   "Attributes to Create"             export  none         }         parm {             name    "vop_compiler"             baseparm             label   "Compiler"             export  none         }         parm {             name    "vop_forcecompile"             baseparm             label   "Force Compile"             export  none         }         parm {             name    "vex_cwdpath"             baseparm             label   "Evaluation Node Path"             export  none         }         parm {             name    "vex_outputmask"             baseparm             label   "Export Parameters"             export  none         }         parm {             name    "vex_multithread"             baseparm             label   "Enable Multithreading"             export  none         }     }      group {         name    "stdswitcher3_1"         label   "Attribute Bindings"          parm {             name    "vex_precision"             baseparm             label   "VEX Precision"             export  none         }         parm {             name    "autobind"             baseparm             label   "Autobind by Name"             export  none         }         multiparm {             name    "bindings"             label    "Number of Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindname#"                 baseparm                 label   "Attribute Name"                 export  none             }             parm {                 name    "bindparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "groupautobind"             baseparm             label   "Autobind Groups by Name"             export  none         }         multiparm {             name    "groupbindings"             label    "Group Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindgroupname#"                 baseparm                 label   "Group Name"                 export  none             }             parm {                 name    "bindgroupparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "vex_updatenmls"             baseparm             label   "Update Normals If Displaced"             export  none         }         parm {             name    "vex_matchattrib"             baseparm             label   "Attribute to Match"             export  none         }         parm {             name    "vex_inplace"             baseparm             label   "Compute Results In Place"             export  none         }         parm {             name    "vex_selectiongroup"             baseparm             label   "Output Selection Group"             export  none         }     }      parm {         name    "ptnum"         label   "Point Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vtxnum"         label   "Vertex Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "primnum"         label   "Primitive Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "id"         label   "Id"         type    integer         invisible         default { "-1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numpt"         label   "Number of Points"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numvtx"         label   "Number of Vertices"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numprim"         label   "Number of Prims"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Time"         label   "Time"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "TimeInc"         label   "Time Inc"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Frame"         label   "Frame"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "life"         label   "Life"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "age"         label   "Age"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput2"         label   "Second Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput3"         label   "Third Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput4"         label   "Fourth Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput1"         label   "First Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "uv"         label   "UV"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "P"         label   "P"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "v"         label   "Velocity"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "force"         label   "Force"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Cd"         label   "Cd"         type    float         invisible         size    3         default { "1" "1" "1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "N"         label   "N"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "camera"         label   "Camera Name"         type    string         default { "/obj/cam1" }         parmtag { "opfilter" "/obj/camera" }         parmtag { "oprelative" "." }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vex_strictvariables"         baseparm         label   "Standard Variable Names Only"         export  none     } ' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4
+opparm $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4  bindings ( 0 ) groupbindings ( 0 )
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4 camera ( '`chs("../camera")`' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopglobal1 (Vop/geometryvopglobal::2.0)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopglobal1 = `run("opadd -e -n -v geometryvopglobal::2.0 geometryvopglobal1")`
+oplocate -x `$arg2 + 4.4293899999999997` -y `$arg3 + 1.97631` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopglobal1
+opset -d on -r on -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopglobal1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopglobal1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopglobal1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopoutput1 (Vop/geometryvopoutput)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopoutput1 = `run("opadd -e -n -v geometryvopoutput geometryvopoutput1")`
+oplocate -x `$arg2 + 17.547000000000001` -y `$arg3 + -0.25885200000000003` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopoutput1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopoutput1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopoutput1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopoutput1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_camera (Vop/parameter)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC4_camera = `run("opadd -e -n -v parameter camera")`
+oplocate -x `$arg2 + 8.2316599999999998` -y `$arg3 + -1.8536900000000001` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_camera
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_camera parmname ( camera ) parmlabel ( 'Camera Name' ) parmtype ( string ) stringdef ( /obj/cam1 ) exportcontext ( cvex ) tags ( 'key_value_dict:{"opfilter":"/obj/camera","oprelative":"."}' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_camera
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_camera
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_camera
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_fromndcgeo1 (Vop/fromndcgeo)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC4_fromndcgeo1 = `run("opadd -e -n -v fromndcgeo fromndcgeo1")`
+oplocate -x `$arg2 + 12.2142` -y `$arg3 + 4.3011900000000001` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_fromndcgeo1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_fromndcgeo1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_fromndcgeo1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_fromndcgeo1
+opcf ..
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5 (Sop/attribvop)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC5 = `run("opadd -e -n -v attribvop from_NDC5")`
+oplocate -x `$arg2 + -6.5503299999999998` -y `$arg3 + -6.9700100000000003` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5
+opspareds '    parm {         name    "bindgroup"         baseparm         label   "Group"         export  none         bindselector uvselect "Modify Points"             "Select the points to affect and press Enter to complete."             0 1 0xffffffff 0 bindgrouptype 0     }     parm {         name    "bindgrouptype"         baseparm         label   "Group Type"         export  none     }     parm {         name    "bindclass"         baseparm         label   "Run Over"         export  none     }     parm {         name    "vex_numcount"         baseparm         label   "Number Count"         export  none     }     parm {         name    "vex_threadjobsize"         baseparm         label   "Thread Job Size"         export  none     }     group {         name    "stdswitcher3"         label   "Vex Setup"         grouptag { "sidefx::switcher" "stdswitcher" }          parm {             name    "vexsrc"             baseparm             label   "Vex Source"             export  all         }         parm {             name    "shoppath"             baseparm             label   "Shop Path"             export  all         }         parm {             name    "script"             baseparm             label   "Script"             export  all         }         parm {             name    "clear"             baseparm             label   "Re-load VEX Functions"             export  all         }         parm {             name    "vexsnippet"             baseparm             label   "Snippet"             export  none         }         parm {             name    "vex_strict"             baseparm             label   "Enforce Prototypes"             export  none         }         parm {             name    "vex_exportlist"             baseparm             label   "Attributes to Create"             export  none         }         parm {             name    "vop_compiler"             baseparm             label   "Compiler"             export  none         }         parm {             name    "vop_forcecompile"             baseparm             label   "Force Compile"             export  none         }         parm {             name    "vex_cwdpath"             baseparm             label   "Evaluation Node Path"             export  none         }         parm {             name    "vex_outputmask"             baseparm             label   "Export Parameters"             export  none         }         parm {             name    "vex_multithread"             baseparm             label   "Enable Multithreading"             export  none         }     }      group {         name    "stdswitcher3_1"         label   "Attribute Bindings"          parm {             name    "vex_precision"             baseparm             label   "VEX Precision"             export  none         }         parm {             name    "autobind"             baseparm             label   "Autobind by Name"             export  none         }         multiparm {             name    "bindings"             label    "Number of Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindname#"                 baseparm                 label   "Attribute Name"                 export  none             }             parm {                 name    "bindparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "groupautobind"             baseparm             label   "Autobind Groups by Name"             export  none         }         multiparm {             name    "groupbindings"             label    "Group Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindgroupname#"                 baseparm                 label   "Group Name"                 export  none             }             parm {                 name    "bindgroupparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "vex_updatenmls"             baseparm             label   "Update Normals If Displaced"             export  none         }         parm {             name    "vex_matchattrib"             baseparm             label   "Attribute to Match"             export  none         }         parm {             name    "vex_inplace"             baseparm             label   "Compute Results In Place"             export  none         }         parm {             name    "vex_selectiongroup"             baseparm             label   "Output Selection Group"             export  none         }     }      parm {         name    "ptnum"         label   "Point Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vtxnum"         label   "Vertex Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "primnum"         label   "Primitive Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "id"         label   "Id"         type    integer         invisible         default { "-1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numpt"         label   "Number of Points"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numvtx"         label   "Number of Vertices"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numprim"         label   "Number of Prims"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Time"         label   "Time"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "TimeInc"         label   "Time Inc"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Frame"         label   "Frame"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "life"         label   "Life"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "age"         label   "Age"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput2"         label   "Second Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput3"         label   "Third Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput4"         label   "Fourth Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput1"         label   "First Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "uv"         label   "UV"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "P"         label   "P"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "v"         label   "Velocity"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "force"         label   "Force"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Cd"         label   "Cd"         type    float         invisible         size    3         default { "1" "1" "1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "N"         label   "N"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "camera"         label   "Camera Name"         type    string         default { "/obj/cam1" }         parmtag { "opfilter" "/obj/camera" }         parmtag { "oprelative" "." }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vex_strictvariables"         baseparm         label   "Standard Variable Names Only"         export  none     } ' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5
+opparm $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5  bindings ( 0 ) groupbindings ( 0 )
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5 camera ( '`chs("../camera")`' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopglobal1 (Vop/geometryvopglobal::2.0)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopglobal1 = `run("opadd -e -n -v geometryvopglobal::2.0 geometryvopglobal1")`
+oplocate -x `$arg2 + 4.4293899999999997` -y `$arg3 + 1.97631` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopglobal1
+opset -d on -r on -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopglobal1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopglobal1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopglobal1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopoutput1 (Vop/geometryvopoutput)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopoutput1 = `run("opadd -e -n -v geometryvopoutput geometryvopoutput1")`
+oplocate -x `$arg2 + 17.547000000000001` -y `$arg3 + -0.25885200000000003` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopoutput1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopoutput1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopoutput1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopoutput1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_camera (Vop/parameter)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC5_camera = `run("opadd -e -n -v parameter camera")`
+oplocate -x `$arg2 + 8.2316599999999998` -y `$arg3 + -1.8536900000000001` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_camera
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_camera parmname ( camera ) parmlabel ( 'Camera Name' ) parmtype ( string ) stringdef ( /obj/cam1 ) exportcontext ( cvex ) tags ( 'key_value_dict:{"opfilter":"/obj/camera","oprelative":"."}' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_camera
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_camera
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_camera
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_fromndcgeo1 (Vop/fromndcgeo)
+set _obj_geo1_counter_motion_blur_v_compensation_from_NDC5_fromndcgeo1 = `run("opadd -e -n -v fromndcgeo fromndcgeo1")`
+oplocate -x `$arg2 + 12.2142` -y `$arg3 + 4.3011900000000001` $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_fromndcgeo1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_fromndcgeo1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_fromndcgeo1
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_fromndcgeo1
+opcf ..
+opcf ..
+opcf $_obj_geo1_counter_motion_blur_v_compensation
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_output0 (Sop/output)
+set _obj_geo1_counter_motion_blur_v_compensation_output0 = `run("opadd -e -n -v output output0")`
+oplocate -x `$arg2 + -12.332000000000001` -y `$arg3 + -24.098700000000001` $_obj_geo1_counter_motion_blur_v_compensation_output0
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_output0 outputidx ( 0 )
+chlock $_obj_geo1_counter_motion_blur_v_compensation_output0 +outputidx
+opset -d on -r on -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_output0
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_output0
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_output0
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_IN (Sop/null)
+set _obj_geo1_counter_motion_blur_v_compensation_IN = `run("opadd -e -n -v null IN")`
+oplocate -x `$arg2 + -13.333399999999999` -y `$arg3 + 1.1776899999999999` $_obj_geo1_counter_motion_blur_v_compensation_IN
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_IN
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_IN
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_IN
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v (Sop/attribwrangle)
+set _obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v = `run("opadd -e -n -v attribwrangle multiply_incoming_v")`
+oplocate -x `$arg2 + -13.000400000000001` -y `$arg3 + -0.52730900000000003` $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v
+opspareds '    group {         name    "folder1"         label   "Code"          parm {             name    "group"             baseparm             label   "Group"             export  none             bindselector uvselect "Modify Attribs"                 "Select the geometry to affect and press Enter to complete."                 0 1 0xffffffff 0 grouptype 0         }         parm {             name    "grouptype"             baseparm             label   "Group Type"             export  none         }         parm {             name    "class"             baseparm             label   "Run Over"             export  none         }         parm {             name    "vex_numcount"             baseparm             label   "Number Count"             export  none         }         parm {             name    "vex_threadjobsize"             baseparm             label   "Thread Job Size"             export  none         }         groupsimple {             name    "folder_generatedparms_snippet"             label   "Generated Channel Parameters"             grouptag { "sidefx::look" "blank" }              parm {                 name    "multiplier"                 label   "Multiplier"                 type    float                 default { "1" }                 range   { 0 5 }             }         }          parm {             name    "snippet"             baseparm             label   "VEXpression"             export  all         }         parm {             name    "exportlist"             baseparm             label   "Attributes to Create"             export  none         }         parm {             name    "vex_strict"             baseparm             label   "Enforce Prototypes"             export  none         }     }      group {         name    "folder1_1"         label   "Bindings"          parm {             name    "autobind"             baseparm             label   "Autobind by Name"             export  none         }         multiparm {             name    "bindings"             label    "Number of Bindings"             baseparm             default 0             parmtag { "autoscope" "0000000000000000" }             parmtag { "multistartoffset" "1" }              parm {                 name    "bindname#"                 baseparm                 label   "Attribute Name"                 export  none             }             parm {                 name    "bindparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "groupautobind"             baseparm             label   "Autobind Groups by Name"             export  none         }         multiparm {             name    "groupbindings"             label    "Group Bindings"             baseparm             default 0             parmtag { "autoscope" "0000000000000000" }             parmtag { "multistartoffset" "1" }              parm {                 name    "bindgroupname#"                 baseparm                 label   "Group Name"                 export  none             }             parm {                 name    "bindgroupparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "vex_cwdpath"             baseparm             label   "Evaluation Node Path"             export  none         }         parm {             name    "vex_outputmask"             baseparm             label   "Export Parameters"             export  none         }         parm {             name    "vex_updatenmls"             baseparm             label   "Update Normals If Displaced"             export  none         }         parm {             name    "vex_matchattrib"             baseparm             label   "Attribute to Match"             export  none         }         parm {             name    "vex_inplace"             baseparm             label   "Compute Results In Place"             export  none         }         parm {             name    "vex_selectiongroup"             baseparm             label   "Output Selection Group"             export  none         }         parm {             name    "vex_precision"             baseparm             label   "VEX Precision"             export  none         }     }      parm {         name    "vex_strictvariables"         baseparm         label   "Standard Variable Names Only"         export  none     } ' $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v
+opparm $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v  bindings ( 0 ) groupbindings ( 0 )
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v multiplier
+chkey -t 40.32 -v 1 -m 0 -a 0 -A 0 -T a  -F 'ch("../multiply_incoming_v")' $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v/multiplier
+chblockend
+opparm $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v snippet ( 'v@v *= chf("multiplier");' ) multiplier ( multiplier )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v
+opcf $_obj_geo1_counter_motion_blur_v_compensation_to_NDC
+oporder -e geometryvopglobal1 geometryvopoutput1 tondcgeo1 camera 
+opcf ..
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC
+oporder -e geometryvopglobal1 geometryvopoutput1 camera fromndcgeo1 
+opcf ..
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1
+oporder -e geometryvopglobal1 geometryvopoutput1 camera fromndcgeo1 
+opcf ..
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_v_compensate (Sop/attribwrangle)
+set _obj_geo1_counter_motion_blur_v_compensation_v_compensate = `run("opadd -e -n -v attribwrangle v_compensate")`
+oplocate -x `$arg2 + -12.335000000000001` -y `$arg3 + -22.2393` $_obj_geo1_counter_motion_blur_v_compensation_v_compensate
+opspareds '    group {         name    "folder1"         label   "Code"          parm {             name    "group"             baseparm             label   "Group"             export  none             bindselector uvselect "Modify Attribs"                 "Select the geometry to affect and press Enter to complete."                 0 1 0xffffffff 0 grouptype 0         }         parm {             name    "grouptype"             baseparm             label   "Group Type"             export  none         }         parm {             name    "class"             baseparm             label   "Run Over"             export  none         }         parm {             name    "vex_numcount"             baseparm             label   "Number Count"             export  none         }         parm {             name    "vex_threadjobsize"             baseparm             label   "Thread Job Size"             export  none         }         groupsimple {             name    "folder_generatedparms_snippet"             label   "Generated Channel Parameters"             grouptag { "group_type" "simple" }             grouptag { "sidefx::look" "blank" }              parm {                 name    "damping_amount"                 label   "Damping Amount"                 type    float                 default { "0" }                 range   { 0 1 }             }             parm {                 name    "shutter"                 label   "Shutter"                 type    float                 default { "0" }                 range   { 0 1 }             }         }          parm {             name    "snippet"             baseparm             label   "VEXpression"             export  all         }         parm {             name    "exportlist"             baseparm             label   "Attributes to Create"             export  none         }         parm {             name    "vex_strict"             baseparm             label   "Enforce Prototypes"             export  none         }     }      group {         name    "folder1_1"         label   "Bindings"          parm {             name    "autobind"             baseparm             label   "Autobind by Name"             export  none         }         multiparm {             name    "bindings"             label    "Number of Bindings"             baseparm             default 0             parmtag { "autoscope" "0000000000000000" }             parmtag { "multistartoffset" "1" }              parm {                 name    "bindname#"                 baseparm                 label   "Attribute Name"                 export  none             }             parm {                 name    "bindparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "groupautobind"             baseparm             label   "Autobind Groups by Name"             export  none         }         multiparm {             name    "groupbindings"             label    "Group Bindings"             baseparm             default 0             parmtag { "autoscope" "0000000000000000" }             parmtag { "multistartoffset" "1" }              parm {                 name    "bindgroupname#"                 baseparm                 label   "Group Name"                 export  none             }             parm {                 name    "bindgroupparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "vex_cwdpath"             baseparm             label   "Evaluation Node Path"             export  none         }         parm {             name    "vex_outputmask"             baseparm             label   "Export Parameters"             export  none         }         parm {             name    "vex_updatenmls"             baseparm             label   "Update Normals If Displaced"             export  none         }         parm {             name    "vex_matchattrib"             baseparm             label   "Attribute to Match"             export  none         }         parm {             name    "vex_inplace"             baseparm             label   "Compute Results In Place"             export  none         }         parm {             name    "vex_selectiongroup"             baseparm             label   "Output Selection Group"             export  none         }         parm {             name    "vex_precision"             baseparm             label   "VEX Precision"             export  none         }     }      parm {         name    "vex_strictvariables"         baseparm         label   "Standard Variable Names Only"         export  none     } ' $_obj_geo1_counter_motion_blur_v_compensation_v_compensate
+opparm $_obj_geo1_counter_motion_blur_v_compensation_v_compensate  bindings ( 0 ) groupbindings ( 0 )
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_v_compensate damping_amount
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F 'ch("../damping_amount")' $_obj_geo1_counter_motion_blur_v_compensation_v_compensate/damping_amount
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_v_compensate shutter
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F 'ch("../shutter")' $_obj_geo1_counter_motion_blur_v_compensation_v_compensate/shutter
+chblockend
+opparm $_obj_geo1_counter_motion_blur_v_compensation_v_compensate snippet ( 'vector prev_P = point(1, "P", i@ptnum);\nvector next_P = point(2, "P", i@ptnum);\n\nv@v += chf("damping_amount") * (next_P - prev_P) / (f@TimeInc * chf("shutter"));' ) damping_amount ( damping_amount ) shutter ( shutter )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_v_compensate
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_v_compensate
+opuserdata -n '___Version___' -v '' $_obj_geo1_counter_motion_blur_v_compensation_v_compensate
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_current_frame (Sop/timeshift)
+set _obj_geo1_counter_motion_blur_v_compensation_current_frame = `run("opadd -e -n -v timeshift current_frame")`
+oplocate -x `$arg2 + 6.2452300000000003` -y `$arg3 + -5.1204700000000001` $_obj_geo1_counter_motion_blur_v_compensation_current_frame
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame frame
+chkey -t 40.32 -v 1041 -m 0 -a 0 -A 0 -T a  -F '$FF + 0.5 * ch("../shutter")' $_obj_geo1_counter_motion_blur_v_compensation_current_frame/frame
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame time
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$T' $_obj_geo1_counter_motion_blur_v_compensation_current_frame/time
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame frange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FSTART' $_obj_geo1_counter_motion_blur_v_compensation_current_frame/frange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame frange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FEND' $_obj_geo1_counter_motion_blur_v_compensation_current_frame/frange2
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame trange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TSTART' $_obj_geo1_counter_motion_blur_v_compensation_current_frame/trange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame trange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TEND' $_obj_geo1_counter_motion_blur_v_compensation_current_frame/trange2
+chblockend
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_current_frame frame ( frame ) integerframe ( off )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_current_frame
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_current_frame
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_current_frame
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_current_frame1 (Sop/timeshift)
+set _obj_geo1_counter_motion_blur_v_compensation_current_frame1 = `run("opadd -e -n -v timeshift current_frame1")`
+oplocate -x `$arg2 + 11.611000000000001` -y `$arg3 + -5.1204700000000001` $_obj_geo1_counter_motion_blur_v_compensation_current_frame1
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame1 frame
+chkey -t 40.32 -v 1041 -m 0 -a 0 -A 0 -T a  -F '$FF - 0.5 * ch("../shutter")' $_obj_geo1_counter_motion_blur_v_compensation_current_frame1/frame
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame1 time
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$T' $_obj_geo1_counter_motion_blur_v_compensation_current_frame1/time
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame1 frange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FSTART' $_obj_geo1_counter_motion_blur_v_compensation_current_frame1/frange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame1 frange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FEND' $_obj_geo1_counter_motion_blur_v_compensation_current_frame1/frange2
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame1 trange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TSTART' $_obj_geo1_counter_motion_blur_v_compensation_current_frame1/trange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame1 trange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TEND' $_obj_geo1_counter_motion_blur_v_compensation_current_frame1/trange2
+chblockend
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_current_frame1 frame ( frame ) integerframe ( off )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_current_frame1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_current_frame1
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_current_frame1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_prev (Sop/timeshift)
+set _obj_geo1_counter_motion_blur_v_compensation_prev = `run("opadd -e -n -v timeshift prev")`
+oplocate -x `$arg2 + 6.3473199999999999` -y `$arg3 + -8.2886500000000005` $_obj_geo1_counter_motion_blur_v_compensation_prev
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_prev frame
+chkey -t 40.32 -v 1041 -m 0 -a 0 -A 0 -T a  -F '$FF - 0.5 * ch("../shutter")' $_obj_geo1_counter_motion_blur_v_compensation_prev/frame
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_prev time
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$T' $_obj_geo1_counter_motion_blur_v_compensation_prev/time
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_prev frange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FSTART' $_obj_geo1_counter_motion_blur_v_compensation_prev/frange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_prev frange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FEND' $_obj_geo1_counter_motion_blur_v_compensation_prev/frange2
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_prev trange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TSTART' $_obj_geo1_counter_motion_blur_v_compensation_prev/trange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_prev trange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TEND' $_obj_geo1_counter_motion_blur_v_compensation_prev/trange2
+chblockend
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_prev frame ( frame ) integerframe ( off )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_prev
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_prev
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_prev
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_next (Sop/timeshift)
+set _obj_geo1_counter_motion_blur_v_compensation_next = `run("opadd -e -n -v timeshift next")`
+oplocate -x `$arg2 + 11.8124` -y `$arg3 + -8.1604500000000009` $_obj_geo1_counter_motion_blur_v_compensation_next
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_next frame
+chkey -t 40.32 -v 1041 -m 0 -a 0 -A 0 -T a  -F '$FF + 0.5 * ch("../shutter")' $_obj_geo1_counter_motion_blur_v_compensation_next/frame
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_next time
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$T' $_obj_geo1_counter_motion_blur_v_compensation_next/time
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_next frange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FSTART' $_obj_geo1_counter_motion_blur_v_compensation_next/frange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_next frange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FEND' $_obj_geo1_counter_motion_blur_v_compensation_next/frange2
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_next trange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TSTART' $_obj_geo1_counter_motion_blur_v_compensation_next/trange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_next trange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TEND' $_obj_geo1_counter_motion_blur_v_compensation_next/trange2
+chblockend
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_next frame ( frame ) integerframe ( off )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_next
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_next
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_next
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_centered (Sop/null)
+set _obj_geo1_counter_motion_blur_v_compensation_centered = `run("opadd -e -n -v null centered")`
+oplocate -x `$arg2 + 5.2519799999999996` -y `$arg3 + -9.3913499999999992` $_obj_geo1_counter_motion_blur_v_compensation_centered
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_centered
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_centered
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_centered
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_centered1 (Sop/null)
+set _obj_geo1_counter_motion_blur_v_compensation_centered1 = `run("opadd -e -n -v null centered1")`
+oplocate -x `$arg2 + 9.1903500000000005` -y `$arg3 + -9.3913499999999992` $_obj_geo1_counter_motion_blur_v_compensation_centered1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_centered1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_centered1
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_centered1
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2
+oporder -e geometryvopglobal1 geometryvopoutput1 camera fromndcgeo1 
+opcf ..
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3
+oporder -e geometryvopglobal1 geometryvopoutput1 camera fromndcgeo1 
+opcf ..
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_current_frame2 (Sop/timeshift)
+set _obj_geo1_counter_motion_blur_v_compensation_current_frame2 = `run("opadd -e -n -v timeshift current_frame2")`
+oplocate -x `$arg2 + 19.520600000000002` -y `$arg3 + -4.92272` $_obj_geo1_counter_motion_blur_v_compensation_current_frame2
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame2 frame
+chkey -t 40.32 -v 1041 -m 0 -a 0 -A 0 -T a  -F '$FF + ch("../shutter")' $_obj_geo1_counter_motion_blur_v_compensation_current_frame2/frame
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame2 time
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$T' $_obj_geo1_counter_motion_blur_v_compensation_current_frame2/time
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame2 frange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FSTART' $_obj_geo1_counter_motion_blur_v_compensation_current_frame2/frange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame2 frange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FEND' $_obj_geo1_counter_motion_blur_v_compensation_current_frame2/frange2
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame2 trange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TSTART' $_obj_geo1_counter_motion_blur_v_compensation_current_frame2/trange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame2 trange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TEND' $_obj_geo1_counter_motion_blur_v_compensation_current_frame2/trange2
+chblockend
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_current_frame2 frame ( frame ) integerframe ( off )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_current_frame2
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_current_frame2
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_current_frame2
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_prev1 (Sop/timeshift)
+set _obj_geo1_counter_motion_blur_v_compensation_prev1 = `run("opadd -e -n -v timeshift prev1")`
+oplocate -x `$arg2 + 19.622699999999998` -y `$arg3 + -8.0908999999999995` $_obj_geo1_counter_motion_blur_v_compensation_prev1
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_prev1 frame
+chkey -t 40.32 -v 1041 -m 0 -a 0 -A 0 -T a  -F '$FF - ch("../shutter")' $_obj_geo1_counter_motion_blur_v_compensation_prev1/frame
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_prev1 time
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$T' $_obj_geo1_counter_motion_blur_v_compensation_prev1/time
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_prev1 frange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FSTART' $_obj_geo1_counter_motion_blur_v_compensation_prev1/frange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_prev1 frange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FEND' $_obj_geo1_counter_motion_blur_v_compensation_prev1/frange2
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_prev1 trange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TSTART' $_obj_geo1_counter_motion_blur_v_compensation_prev1/trange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_prev1 trange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TEND' $_obj_geo1_counter_motion_blur_v_compensation_prev1/trange2
+chblockend
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_prev1 frame ( frame ) integerframe ( off )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_prev1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_prev1
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_prev1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame (Sop/null)
+set _obj_geo1_counter_motion_blur_v_compensation_end_on_frame = `run("opadd -e -n -v null end_on_frame")`
+oplocate -x `$arg2 + 19.622699999999998` -y `$arg3 + -9.3913499999999992` $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame1 (Sop/null)
+set _obj_geo1_counter_motion_blur_v_compensation_end_on_frame1 = `run("opadd -e -n -v null end_on_frame1")`
+oplocate -x `$arg2 + 24.9419` -y `$arg3 + -9.6409000000000002` $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame1
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame1
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4
+oporder -e geometryvopglobal1 geometryvopoutput1 camera fromndcgeo1 
+opcf ..
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5
+oporder -e geometryvopglobal1 geometryvopoutput1 camera fromndcgeo1 
+opcf ..
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_current_frame3 (Sop/timeshift)
+set _obj_geo1_counter_motion_blur_v_compensation_current_frame3 = `run("opadd -e -n -v timeshift current_frame3")`
+oplocate -x `$arg2 + -2.4522499999999998` -y `$arg3 + -5.7469299999999999` $_obj_geo1_counter_motion_blur_v_compensation_current_frame3
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame3 frame
+chkey -t 40.32 -v 1041 -m 0 -a 0 -A 0 -T a  -F '$FF - ch("../shutter")' $_obj_geo1_counter_motion_blur_v_compensation_current_frame3/frame
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame3 time
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$T' $_obj_geo1_counter_motion_blur_v_compensation_current_frame3/time
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame3 frange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FSTART' $_obj_geo1_counter_motion_blur_v_compensation_current_frame3/frange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame3 frange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FEND' $_obj_geo1_counter_motion_blur_v_compensation_current_frame3/frange2
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame3 trange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TSTART' $_obj_geo1_counter_motion_blur_v_compensation_current_frame3/trange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_current_frame3 trange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TEND' $_obj_geo1_counter_motion_blur_v_compensation_current_frame3/trange2
+chblockend
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_current_frame3 frame ( frame ) integerframe ( off )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_current_frame3
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_current_frame3
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_current_frame3
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_next1 (Sop/timeshift)
+set _obj_geo1_counter_motion_blur_v_compensation_next1 = `run("opadd -e -n -v timeshift next1")`
+oplocate -x `$arg2 + -2.3501500000000002` -y `$arg3 + -8.9151100000000003` $_obj_geo1_counter_motion_blur_v_compensation_next1
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_next1 frame
+chkey -t 40.32 -v 1041 -m 0 -a 0 -A 0 -T a  -F '$FF + ch("../shutter")' $_obj_geo1_counter_motion_blur_v_compensation_next1/frame
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_next1 time
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$T' $_obj_geo1_counter_motion_blur_v_compensation_next1/time
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_next1 frange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FSTART' $_obj_geo1_counter_motion_blur_v_compensation_next1/frange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_next1 frange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$FEND' $_obj_geo1_counter_motion_blur_v_compensation_next1/frange2
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_next1 trange1
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TSTART' $_obj_geo1_counter_motion_blur_v_compensation_next1/trange1
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_next1 trange2
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F '$TEND' $_obj_geo1_counter_motion_blur_v_compensation_next1/trange2
+chblockend
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_next1 frame ( frame ) integerframe ( off )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_next1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_next1
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_next1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame1 (Sop/null)
+set _obj_geo1_counter_motion_blur_v_compensation_start_on_frame1 = `run("opadd -e -n -v null start_on_frame1")`
+oplocate -x `$arg2 + -2.3501500000000002` -y `$arg3 + -10.2156` $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame1
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame (Sop/null)
+set _obj_geo1_counter_motion_blur_v_compensation_start_on_frame = `run("opadd -e -n -v null start_on_frame")`
+oplocate -x `$arg2 + -6.6928299999999998` -y `$arg3 + -10.143000000000001` $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_switch1 (Sop/switch)
+set _obj_geo1_counter_motion_blur_v_compensation_switch1 = `run("opadd -e -n -v switch switch1")`
+oplocate -x `$arg2 + -4.5666099999999998` -y `$arg3 + -14.886900000000001` $_obj_geo1_counter_motion_blur_v_compensation_switch1
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_switch1 input
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F 'ch("../method")' $_obj_geo1_counter_motion_blur_v_compensation_switch1/input
+chblockend
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_switch1 input ( input )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_switch1
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_switch1
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_switch1
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_prev_P (Sop/null)
+set _obj_geo1_counter_motion_blur_v_compensation_prev_P = `run("opadd -e -n -v null prev_P")`
+oplocate -x `$arg2 + -8.6569400000000005` -y `$arg3 + -17.487100000000002` $_obj_geo1_counter_motion_blur_v_compensation_prev_P
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_prev_P
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_prev_P
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_prev_P
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_next_P (Sop/null)
+set _obj_geo1_counter_motion_blur_v_compensation_next_P = `run("opadd -e -n -v null next_P")`
+oplocate -x `$arg2 + -2.80145` -y `$arg3 + -18.770199999999999` $_obj_geo1_counter_motion_blur_v_compensation_next_P
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_next_P
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_next_P
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_next_P
+
+# Node $_obj_geo1_counter_motion_blur_v_compensation_switch2 (Sop/switch)
+set _obj_geo1_counter_motion_blur_v_compensation_switch2 = `run("opadd -e -n -v switch switch2")`
+oplocate -x `$arg2 + 1.66893` -y `$arg3 + -15.519600000000001` $_obj_geo1_counter_motion_blur_v_compensation_switch2
+chblockbegin
+chadd -t 40.32 40.32 $_obj_geo1_counter_motion_blur_v_compensation_switch2 input
+chkey -t 40.32 -v 0 -m 0 -a 0 -A 0 -T a  -F 'ch("../method")' $_obj_geo1_counter_motion_blur_v_compensation_switch2/input
+chblockend
+opparm -V 21.0.440 $_obj_geo1_counter_motion_blur_v_compensation_switch2 input ( input )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_geo1_counter_motion_blur_v_compensation_switch2
+opexprlanguage -s hscript $_obj_geo1_counter_motion_blur_v_compensation_switch2
+opuserdata -n '___Version___' -v '21.0.440' $_obj_geo1_counter_motion_blur_v_compensation_switch2
+oporder -e output0 IN multiply_incoming_v to_NDC from_NDC from_NDC1 v_compensate current_frame current_frame1 prev next centered centered1 from_NDC2 from_NDC3 current_frame2 prev1 end_on_frame end_on_frame1 from_NDC4 from_NDC5 current_frame3 next1 start_on_frame1 start_on_frame switch1 prev_P next_P switch2 
+opcf ..
+opset -p on $_obj_geo1_counter_motion_blur_v_compensation
+
+opcf $arg1
+opcf $_obj_geo1_counter_motion_blur_v_compensation
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_v_compensate -0 $_obj_geo1_counter_motion_blur_v_compensation_output0
+opwire -n -i 0 -0 $_obj_geo1_counter_motion_blur_v_compensation_IN
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_IN -0 $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v -0 $_obj_geo1_counter_motion_blur_v_compensation_to_NDC
+opcf $_obj_geo1_counter_motion_blur_v_compensation_to_NDC
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_tondcgeo1 -0 $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopoutput1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_geometryvopglobal1 -0 $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_tondcgeo1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_camera -1 $_obj_geo1_counter_motion_blur_v_compensation_to_NDC_tondcgeo1
+opcf ..
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_current_frame -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_fromndcgeo1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopoutput1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_geometryvopglobal1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_fromndcgeo1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_camera -1 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC_fromndcgeo1
+opcf ..
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_current_frame1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_fromndcgeo1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopoutput1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_geometryvopglobal1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_fromndcgeo1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_camera -1 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1_fromndcgeo1
+opcf ..
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_multiply_incoming_v -0 $_obj_geo1_counter_motion_blur_v_compensation_v_compensate
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_prev_P -1 $_obj_geo1_counter_motion_blur_v_compensation_v_compensate
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_next_P -2 $_obj_geo1_counter_motion_blur_v_compensation_v_compensate
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_to_NDC -0 $_obj_geo1_counter_motion_blur_v_compensation_current_frame
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_to_NDC -0 $_obj_geo1_counter_motion_blur_v_compensation_current_frame1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC -0 $_obj_geo1_counter_motion_blur_v_compensation_prev
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC1 -0 $_obj_geo1_counter_motion_blur_v_compensation_next
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_prev -0 $_obj_geo1_counter_motion_blur_v_compensation_centered
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_next -0 $_obj_geo1_counter_motion_blur_v_compensation_centered1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_current_frame2 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_fromndcgeo1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopoutput1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_geometryvopglobal1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_fromndcgeo1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_camera -1 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2_fromndcgeo1
+opcf ..
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_to_NDC -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_fromndcgeo1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopoutput1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_geometryvopglobal1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_fromndcgeo1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_camera -1 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3_fromndcgeo1
+opcf ..
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_to_NDC -0 $_obj_geo1_counter_motion_blur_v_compensation_current_frame2
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC2 -0 $_obj_geo1_counter_motion_blur_v_compensation_prev1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_prev1 -0 $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC3 -0 $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_current_frame3 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_fromndcgeo1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopoutput1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_geometryvopglobal1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_fromndcgeo1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_camera -1 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4_fromndcgeo1
+opcf ..
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_to_NDC -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5
+opcf $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_fromndcgeo1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopoutput1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_geometryvopglobal1 -0 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_fromndcgeo1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_camera -1 $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5_fromndcgeo1
+opcf ..
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_to_NDC -0 $_obj_geo1_counter_motion_blur_v_compensation_current_frame3
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC4 -0 $_obj_geo1_counter_motion_blur_v_compensation_next1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_next1 -0 $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_from_NDC5 -0 $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame -0 $_obj_geo1_counter_motion_blur_v_compensation_switch1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_centered -1 $_obj_geo1_counter_motion_blur_v_compensation_switch1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame -2 $_obj_geo1_counter_motion_blur_v_compensation_switch1
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_switch1 -0 $_obj_geo1_counter_motion_blur_v_compensation_prev_P
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_switch2 -0 $_obj_geo1_counter_motion_blur_v_compensation_next_P
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_start_on_frame1 -0 $_obj_geo1_counter_motion_blur_v_compensation_switch2
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_centered1 -1 $_obj_geo1_counter_motion_blur_v_compensation_switch2
+opwire -n $_obj_geo1_counter_motion_blur_v_compensation_end_on_frame1 -2 $_obj_geo1_counter_motion_blur_v_compensation_switch2
+opcf ..
+
+set oidx = 0
+if ($argc >= 9 && "$arg9" != "") then
+    set oidx = $arg9
+endif
+
+if ($argc >= 5 && "$arg4" != "") then
+    set output = $_obj_geo1_counter_motion_blur_v_compensation
+    opwire -n $output -$arg5 $arg4
+endif
+if ($argc >= 6 && "$arg6" != "") then
+    set input = $_obj_geo1_counter_motion_blur_v_compensation
+    if ($arg8) then
+        opwire -n -i $arg6 -0 $input
+    else
+        opwire -n -o $oidx $arg6 -0 $input
+    endif
+endif
+opcf $saved_path
+'''
+hou.hscript(h_preamble + h_extra_args + h_cmd)
+]]></script>
+  </tool>
+</shelfDocument>

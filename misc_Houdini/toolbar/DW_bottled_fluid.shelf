@@ -1,0 +1,592 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shelfDocument>
+  <!-- This file contains definitions of shelves, toolbars, and tools.
+ It should not be hand-edited when it is being used by the application.
+ Note, that two definitions of the same element are not allowed in
+ a single file. -->
+
+  <tool name="DW_bottled_fluid" label="DW Bottled Fluid" icon="DOP_particlefluidemitter">
+    <script scriptType="python"><![CDATA[
+import sys
+import toolutils
+
+outputitem = None
+inputindex = -1
+inputitem = None
+outputindex = -1
+
+num_args = 1
+h_extra_args = ''
+pane = toolutils.activePane(kwargs)
+if not isinstance(pane, hou.NetworkEditor):
+    pane = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
+    if pane is None:
+       hou.ui.displayMessage(
+               'Cannot create node: cannot find any network pane')
+       sys.exit(0)
+else: # We're creating this tool from the TAB menu inside a network editor
+    pane_node = pane.pwd()
+    if "outputnodename" in kwargs and "inputindex" in kwargs:
+        outputitem = pane_node.item(kwargs["outputnodename"])
+        inputindex = kwargs["inputindex"]
+        h_extra_args += 'set arg4 = "' + kwargs["outputnodename"] + '"\n'
+        h_extra_args += 'set arg5 = "' + str(inputindex) + '"\n'
+        num_args = 6
+    if "inputnodename" in kwargs and "outputindex" in kwargs:
+        inputitem = pane_node.item(kwargs["inputnodename"])
+        outputindex = kwargs["outputindex"]
+        h_extra_args += 'set arg6 = "' + kwargs["inputnodename"] + '"\n'
+        h_extra_args += 'set arg9 = "' + str(outputindex) + '"\n'
+        num_args = 9
+    if "autoplace" in kwargs:
+        autoplace = kwargs["autoplace"]
+    else:
+        autoplace = False
+    # If shift-clicked we want to auto append to the current
+    # node
+    if "shiftclick" in kwargs and kwargs["shiftclick"]:
+        if inputitem is None:
+            inputitem = pane.currentNode()
+            outputindex = 0
+    if "nodepositionx" in kwargs and             "nodepositiony" in kwargs:
+        try:
+            pos = [ float( kwargs["nodepositionx"] ),
+                    float( kwargs["nodepositiony"] )]
+        except:
+            pos = None
+    else:
+        pos = None
+
+    if not autoplace and not pane.listMode():
+        if pos is not None:
+            pass
+        elif outputitem is None:
+            pos = pane.selectPosition(inputitem, outputindex, None, -1)
+        else:
+            pos = pane.selectPosition(inputitem, outputindex,
+                                      outputitem, inputindex)
+
+    if pos is not None:
+        if "node_bbox" in kwargs:
+            size = kwargs["node_bbox"]
+            pos[0] -= size[0] / 2
+            pos[1] -= size[1] / 2
+        else:
+            pos[0] -= 0.573625
+            pos[1] -= 0.220625
+        h_extra_args += 'set arg2 = "' + str(pos[0]) + '"\n'
+        h_extra_args += 'set arg3 = "' + str(pos[1]) + '"\n'
+h_extra_args += 'set argc = "' + str(num_args) + '"\n'
+
+pane_node = pane.pwd()
+child_type = pane_node.childTypeCategory().nodeTypes()
+
+if 'attribvop' not in child_type:
+   hou.ui.displayMessage(
+           'Cannot create node: incompatible pane network type')
+   sys.exit(0)
+
+# First clear the node selection
+pane_node.setSelected(False, True)
+
+h_path = pane_node.path()
+h_preamble = 'set arg1 = "' + h_path + '"\n'
+h_cmd = r'''
+if ($argc < 2 || "$arg2" == "") then
+   set arg2 = 0
+endif
+if ($argc < 3 || "$arg3" == "") then
+   set arg3 = 0
+endif
+# Automatically generated script
+# $arg1 - the path to add this node
+# $arg2 - x position of the tile
+# $arg3 - y position of the tile
+# $arg4 - input node to wire to
+# $arg5 - which input to wire to
+# $arg6 - output node to wire to
+# $arg7 - the type of this node
+# $arg8 - the node is an indirect input
+# $arg9 - index of output from $arg6
+
+\set noalias = 1
+set saved_path = `execute("oppwf")`
+opcf $arg1
+
+# Node $_obj_fluid_normal_INNER_BOTTLE1 (Sop/null)
+set _obj_fluid_normal_INNER_BOTTLE1 = `run("opadd -e -n -v null INNER_BOTTLE1")`
+oplocate -x `$arg2 + 0` -y `$arg3 + 0` $_obj_fluid_normal_INNER_BOTTLE1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_fluid_normal_INNER_BOTTLE1
+opexprlanguage -s hscript $_obj_fluid_normal_INNER_BOTTLE1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_INNER_BOTTLE1
+opset -p on $_obj_fluid_normal_INNER_BOTTLE1
+opcf $arg1
+
+# Node $_obj_fluid_normal_attribtransfer1 (Sop/attribtransfer)
+set _obj_fluid_normal_attribtransfer1 = `run("opadd -e -n -v attribtransfer attribtransfer1")`
+oplocate -x `$arg2 + 5.0056564243262542` -y `$arg3 + -11.578273836928922` $_obj_fluid_normal_attribtransfer1
+opparm -V 20.0.751 $_obj_fluid_normal_attribtransfer1 primitiveattribs ( off ) pointattriblist ( v )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_fluid_normal_attribtransfer1
+opexprlanguage -s hscript $_obj_fluid_normal_attribtransfer1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_attribtransfer1
+opset -p on $_obj_fluid_normal_attribtransfer1
+opcf $arg1
+
+# Node $_obj_fluid_normal_normal6 (Sop/normal)
+set _obj_fluid_normal_normal6 = `run("opadd -e -n -v normal normal6")`
+oplocate -x `$arg2 + 5.787319255132104` -y `$arg3 + -0.34208267948032756` $_obj_fluid_normal_normal6
+opparm -V 20.0.751 $_obj_fluid_normal_normal6 type ( typepoint )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_fluid_normal_normal6
+opexprlanguage -s hscript $_obj_fluid_normal_normal6
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_normal6
+opset -p on $_obj_fluid_normal_normal6
+opcf $arg1
+
+# Node $_obj_fluid_normal_smooth1 (Sop/smooth::2.0)
+set _obj_fluid_normal_smooth1 = `run("opadd -e -n -v smooth::2.0 smooth1")`
+oplocate -x `$arg2 + 6.6542192551321051` -y `$arg3 + -9.4980826794803264` $_obj_fluid_normal_smooth1
+opparm -V 20.0.751 $_obj_fluid_normal_smooth1 group ( blend_mask ) attributes ( N ) method ( curvaturedominant ) strength ( 15 )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_fluid_normal_smooth1
+opexprlanguage -s hscript $_obj_fluid_normal_smooth1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_smooth1
+opset -p on $_obj_fluid_normal_smooth1
+opcf $arg1
+
+# Node $_obj_fluid_normal_peak1 (Sop/peak)
+set _obj_fluid_normal_peak1 = `run("opadd -e -n -v peak peak1")`
+oplocate -x `$arg2 + 4.1158049284584379` -y `$arg3 + -3.8209423219945222` $_obj_fluid_normal_peak1
+opparm -V 20.0.751 $_obj_fluid_normal_peak1 dist ( 0.001 ) updatenmls ( off )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_fluid_normal_peak1
+opexprlanguage -s hscript $_obj_fluid_normal_peak1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_peak1
+opset -p on $_obj_fluid_normal_peak1
+opcf $arg1
+
+# Node $_obj_fluid_normal_convertvdb3 (Sop/convertvdb)
+set _obj_fluid_normal_convertvdb3 = `run("opadd -e -n -v convertvdb convertvdb3")`
+oplocate -x `$arg2 + 5.2749192551321045` -y `$arg3 + 1.3851173205196687` $_obj_fluid_normal_convertvdb3
+opparm -V 20.0.751 $_obj_fluid_normal_convertvdb3 conversion ( poly )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_fluid_normal_convertvdb3
+opexprlanguage -s hscript $_obj_fluid_normal_convertvdb3
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_convertvdb3
+opset -p on $_obj_fluid_normal_convertvdb3
+opcf $arg1
+
+# Node $_obj_fluid_normal_reverse_N (Sop/attribwrangle)
+set _obj_fluid_normal_reverse_N = `run("opadd -e -n -v attribwrangle reverse_N")`
+oplocate -x `$arg2 + 3.8628747072334804` -y `$arg3 + -2.0791988592476116` $_obj_fluid_normal_reverse_N
+opparm $_obj_fluid_normal_reverse_N  bindings ( 0 ) groupbindings ( 0 )
+opparm $_obj_fluid_normal_reverse_N class ( vertex ) snippet ( 'v@N *= -1;' )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_fluid_normal_reverse_N
+opexprlanguage -s hscript $_obj_fluid_normal_reverse_N
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_reverse_N
+opset -p on $_obj_fluid_normal_reverse_N
+opcf $arg1
+
+# Node $_obj_fluid_normal_grouppromote1 (Sop/grouppromote)
+set _obj_fluid_normal_grouppromote1 = `run("opadd -e -n -v grouppromote grouppromote1")`
+oplocate -x `$arg2 + 6.4703192551321038` -y `$arg3 + -8.2452826794803258` $_obj_fluid_normal_grouppromote1
+opparm $_obj_fluid_normal_grouppromote1  promotions ( 1 )
+opparm -V 20.0.751 $_obj_fluid_normal_grouppromote1 totype1 ( prims ) group1 ( blend_mask ) newname1 ( blend_mask )
+opset -d off -r off -h on -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_fluid_normal_grouppromote1
+opexprlanguage -s hscript $_obj_fluid_normal_grouppromote1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_grouppromote1
+opset -p on $_obj_fluid_normal_grouppromote1
+opcf $arg1
+
+# Node $_obj_fluid_normal_groupexpand5 (Sop/groupexpand)
+set _obj_fluid_normal_groupexpand5 = `run("opadd -e -n -v groupexpand groupexpand5")`
+oplocate -x `$arg2 + 6.2134192551321021` -y `$arg3 + -5.4762826794803274` $_obj_fluid_normal_groupexpand5
+opparm -V 20.0.751 $_obj_fluid_normal_groupexpand5 outputgroup ( smaller_mask ) group ( blend_mask ) numsteps ( -4 )
+opset -d off -r off -h on -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_fluid_normal_groupexpand5
+opexprlanguage -s hscript $_obj_fluid_normal_groupexpand5
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_groupexpand5
+opset -p on $_obj_fluid_normal_groupexpand5
+opcf $arg1
+
+# Node $_obj_fluid_normal_override_N_and_P (Sop/attribvop)
+set _obj_fluid_normal_override_N_and_P = `run("opadd -e -n -v attribvop override_N_and_P")`
+oplocate -x `$arg2 + 6.2099192551320996` -y `$arg3 + -6.8328826794803277` $_obj_fluid_normal_override_N_and_P
+opspareds '    parm {         name    "bindgroup"         baseparm         label   "Group"         export  none         bindselector uvselect "Modify Points"             "Select the points to affect and press Enter to complete."             0 1 0xffffffff 0 bindgrouptype 0     }     parm {         name    "bindgrouptype"         baseparm         label   "Group Type"         export  none     }     parm {         name    "bindclass"         baseparm         label   "Run Over"         export  none     }     parm {         name    "vex_numcount"         baseparm         label   "Number Count"         export  none     }     parm {         name    "vex_threadjobsize"         baseparm         label   "Thread Job Size"         export  none     }     group {         name    "stdswitcher3"         label   "Vex Setup"         grouptag { "sidefx::switcher" "stdswitcher" }          parm {             name    "vexsrc"             baseparm             label   "Vex Source"             export  all         }         parm {             name    "shoppath"             baseparm             label   "Shop Path"             export  all         }         parm {             name    "script"             baseparm             label   "Script"             export  all         }         parm {             name    "clear"             baseparm             label   "Re-load VEX Functions"             export  all         }         parm {             name    "vexsnippet"             baseparm             label   "Snippet"             export  none         }         parm {             name    "vex_strict"             baseparm             label   "Enforce Prototypes"             export  none         }         parm {             name    "vex_exportlist"             baseparm             label   "Attributes to Create"             export  none         }         parm {             name    "vop_compiler"             baseparm             label   "Compiler"             export  none         }         parm {             name    "vop_forcecompile"             baseparm             label   "Force Compile"             export  none         }         parm {             name    "vex_cwdpath"             baseparm             label   "Evaluation Node Path"             export  none         }         parm {             name    "vex_outputmask"             baseparm             label   "Export Parameters"             export  none         }         parm {             name    "vex_multithread"             baseparm             label   "Enable Multithreading"             export  none         }     }      group {         name    "stdswitcher3_1"         label   "Attribute Bindings"          parm {             name    "vex_precision"             baseparm             label   "VEX Precision"             export  none         }         parm {             name    "autobind"             baseparm             label   "Autobind by Name"             export  none         }         multiparm {             name    "bindings"             label    "Number of Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindname#"                 baseparm                 label   "Attribute Name"                 export  none             }             parm {                 name    "bindparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "groupautobind"             baseparm             label   "Autobind Groups by Name"             export  none         }         multiparm {             name    "groupbindings"             label    "Group Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindgroupname#"                 baseparm                 label   "Group Name"                 export  none             }             parm {                 name    "bindgroupparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "vex_updatenmls"             baseparm             label   "Update Normals If Displaced"             export  none         }         parm {             name    "vex_matchattrib"             baseparm             label   "Attribute to Match"             export  none         }         parm {             name    "vex_inplace"             baseparm             label   "Compute Results In Place"             export  none         }         parm {             name    "vex_selectiongroup"             baseparm             label   "Output Selection Group"             export  none         }     }      parm {         name    "ptnum"         label   "Point Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vtxnum"         label   "Vertex Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "primnum"         label   "Primitive Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "id"         label   "Id"         type    integer         invisible         default { "-1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numpt"         label   "Number of Points"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numvtx"         label   "Number of Vertices"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numprim"         label   "Number of Prims"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Time"         label   "Time"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "TimeInc"         label   "Time Inc"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Frame"         label   "Frame"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "life"         label   "Life"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "age"         label   "Age"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput2"         label   "Second Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput3"         label   "Third Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput4"         label   "Fourth Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput1"         label   "First Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "uv"         label   "UV"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "P"         label   "P"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "v"         label   "Velocity"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "force"         label   "Force"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Cd"         label   "Cd"         type    float         invisible         size    3         default { "1" "1" "1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "N"         label   "N"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "test_distance"         label   "test_distance"         type    float         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     } ' $_obj_fluid_normal_override_N_and_P
+opparm $_obj_fluid_normal_override_N_and_P  bindings ( 0 ) groupbindings ( 0 )
+chblockbegin
+chadd -t 41.708375041708379 41.708375041708379 $_obj_fluid_normal_override_N_and_P test_distance
+chkey -t 41.708375041708379 -v 0 -m 0 -a 0 -A 0 -T a  -F 'ch("../vdbfromparticlefluid3/particlesep")*3' $_obj_fluid_normal_override_N_and_P/test_distance
+chblockend
+opparm -V 20.0.751 $_obj_fluid_normal_override_N_and_P bindgroup ( smaller_mask ) test_distance ( test_distance )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_fluid_normal_override_N_and_P
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_and_P
+opcf $_obj_fluid_normal_override_N_and_P
+
+# Node $_obj_fluid_normal_override_N_and_P_geometryvopglobal1 (Vop/geometryvopglobal::2.0)
+set _obj_fluid_normal_override_N_and_P_geometryvopglobal1 = `run("opadd -e -n -v geometryvopglobal::2.0 geometryvopglobal1")`
+oplocate -x `$arg2 + -27.944600000000001` -y `$arg3 + 6.4550700000000001` $_obj_fluid_normal_override_N_and_P_geometryvopglobal1
+opset -d on -r on -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_geometryvopglobal1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_geometryvopglobal1
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_and_P_geometryvopglobal1
+
+# Node $_obj_fluid_normal_override_N_and_P_geometryvopoutput1 (Vop/geometryvopoutput)
+set _obj_fluid_normal_override_N_and_P_geometryvopoutput1 = `run("opadd -e -n -v geometryvopoutput geometryvopoutput1")`
+oplocate -x `$arg2 + 48.490600000000001` -y `$arg3 + 3.0344899999999999` $_obj_fluid_normal_override_N_and_P_geometryvopoutput1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_geometryvopoutput1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_geometryvopoutput1
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_and_P_geometryvopoutput1
+
+# Node $_obj_fluid_normal_override_N_and_P_switch1 (Vop/switch)
+set _obj_fluid_normal_override_N_and_P_switch1 = `run("opadd -e -n -v switch switch1")`
+oplocate -x `$arg2 + 39.7545` -y `$arg3 + 2.9594900000000002` $_obj_fluid_normal_override_N_and_P_switch1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_switch1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_switch1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_and_P_switch1
+
+# Node $_obj_fluid_normal_override_N_and_P_parm1 (Vop/parameter)
+set _obj_fluid_normal_override_N_and_P_parm1 = `run("opadd -e -n -v parameter parm1")`
+oplocate -x `$arg2 + -19.697199999999999` -y `$arg3 + -6.22072` $_obj_fluid_normal_override_N_and_P_parm1
+opparm -V 20.0.751 $_obj_fluid_normal_override_N_and_P_parm1 parmname ( test_distance ) exportcontext ( cvex )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_parm1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_parm1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_and_P_parm1
+
+# Node $_obj_fluid_normal_override_N_and_P_intersect1 (Vop/intersect::2.0)
+set _obj_fluid_normal_override_N_and_P_intersect1 = `run("opadd -e -n -v intersect::2.0 intersect1")`
+oplocate -x `$arg2 + 2.22526` -y `$arg3 + -5.8098599999999996` $_obj_fluid_normal_override_N_and_P_intersect1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_intersect1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_intersect1
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_and_P_intersect1
+
+# Node $_obj_fluid_normal_override_N_and_P_multiply1 (Vop/multiply)
+set _obj_fluid_normal_override_N_and_P_multiply1 = `run("opadd -e -n -v multiply multiply1")`
+oplocate -x `$arg2 + -4.3751300000000004` -y `$arg3 + 0.99445899999999998` $_obj_fluid_normal_override_N_and_P_multiply1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_multiply1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_multiply1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_and_P_multiply1
+
+# Node $_obj_fluid_normal_override_N_and_P_subtract1 (Vop/subtract)
+set _obj_fluid_normal_override_N_and_P_subtract1 = `run("opadd -e -n -v subtract subtract1")`
+oplocate -x `$arg2 + -5.0779500000000004` -y `$arg3 + 6.4550700000000001` $_obj_fluid_normal_override_N_and_P_subtract1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_subtract1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_subtract1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_and_P_subtract1
+
+# Node $_obj_fluid_normal_override_N_and_P_multiply2 (Vop/multiply)
+set _obj_fluid_normal_override_N_and_P_multiply2 = `run("opadd -e -n -v multiply multiply2")`
+oplocate -x `$arg2 + -15.536` -y `$arg3 + -1.66042` $_obj_fluid_normal_override_N_and_P_multiply2
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_multiply2
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_multiply2
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_and_P_multiply2
+
+# Node $_obj_fluid_normal_override_N_and_P_primuvN (Vop/primuv)
+set _obj_fluid_normal_override_N_and_P_primuvN = `run("opadd -e -n -v primuv primuvN")`
+oplocate -x `$arg2 + 7.9107200000000004` -y `$arg3 + -5.1052600000000004` $_obj_fluid_normal_override_N_and_P_primuvN
+opparm $_obj_fluid_normal_override_N_and_P_primuvN attrib ( N )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_primuvN
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_primuvN
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_and_P_primuvN
+
+# Node $_obj_fluid_normal_override_N_and_P_compare1 (Vop/compare)
+set _obj_fluid_normal_override_N_and_P_compare1 = `run("opadd -e -n -v compare compare1")`
+oplocate -x `$arg2 + 26.613` -y `$arg3 + 7.6812100000000001` $_obj_fluid_normal_override_N_and_P_compare1
+opparm -V 20.0.751 $_obj_fluid_normal_override_N_and_P_compare1 cmp ( neq ) input2_i ( -1 )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_compare1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_compare1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_and_P_compare1
+
+# Node $_obj_fluid_normal_override_N_and_P_mulconst1 (Vop/mulconst)
+set _obj_fluid_normal_override_N_and_P_mulconst1 = `run("opadd -e -n -v mulconst mulconst1")`
+oplocate -x `$arg2 + -15.1456` -y `$arg3 + -4.8156699999999999` $_obj_fluid_normal_override_N_and_P_mulconst1
+opparm $_obj_fluid_normal_override_N_and_P_mulconst1 mulconst ( 2 )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_mulconst1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_mulconst1
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_and_P_mulconst1
+
+# Node $_obj_fluid_normal_override_N_and_P_bind1 (Vop/bind)
+set _obj_fluid_normal_override_N_and_P_bind1 = `run("opadd -e -n -v bind bind1")`
+oplocate -x `$arg2 + 35.8613` -y `$arg3 + 7.4162100000000004` $_obj_fluid_normal_override_N_and_P_bind1
+opparm -V 20.0.751 $_obj_fluid_normal_override_N_and_P_bind1 parmname ( group_blend_mask ) parmtype ( int ) overridetype ( on ) useasparmdefiner ( on ) exportparm ( whenconnected ) exportcontext ( cvex )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_bind1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_bind1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_and_P_bind1
+
+# Node $_obj_fluid_normal_override_N_and_P_dot1 (Vop/dot)
+set _obj_fluid_normal_override_N_and_P_dot1 = `run("opadd -e -n -v dot dot1")`
+oplocate -x `$arg2 + 18.582999999999998` -y `$arg3 + -0.17574999999999999` $_obj_fluid_normal_override_N_and_P_dot1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_dot1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_dot1
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_and_P_dot1
+
+# Node $_obj_fluid_normal_override_N_and_P_compare2 (Vop/compare)
+set _obj_fluid_normal_override_N_and_P_compare2 = `run("opadd -e -n -v compare compare2")`
+oplocate -x `$arg2 + 26.613` -y `$arg3 + 5.4603299999999999` $_obj_fluid_normal_override_N_and_P_compare2
+opparm -V 20.0.751 $_obj_fluid_normal_override_N_and_P_compare2 cmp ( gt )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_compare2
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_compare2
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_and_P_compare2
+
+# Node $_obj_fluid_normal_override_N_and_P_multiply3 (Vop/multiply)
+set _obj_fluid_normal_override_N_and_P_multiply3 = `run("opadd -e -n -v multiply multiply3")`
+oplocate -x `$arg2 + 31.908200000000001` -y `$arg3 + 7.2980299999999998` $_obj_fluid_normal_override_N_and_P_multiply3
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_multiply3
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_multiply3
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_and_P_multiply3
+
+# Node $_obj_fluid_normal_override_N_and_P_switch2 (Vop/switch)
+set _obj_fluid_normal_override_N_and_P_switch2 = `run("opadd -e -n -v switch switch2")`
+oplocate -x `$arg2 + 38.817799999999998` -y `$arg3 + -5.3717600000000001` $_obj_fluid_normal_override_N_and_P_switch2
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_switch2
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_switch2
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_and_P_switch2
+
+# Node $_obj_fluid_normal_override_N_and_P_primuvP (Vop/primuv)
+set _obj_fluid_normal_override_N_and_P_primuvP = `run("opadd -e -n -v primuv primuvP")`
+oplocate -x `$arg2 + 10.0863` -y `$arg3 + -10.560600000000001` $_obj_fluid_normal_override_N_and_P_primuvP
+opparm $_obj_fluid_normal_override_N_and_P_primuvP attrib ( P )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_and_P_primuvP
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_and_P_primuvP
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_and_P_primuvP
+opcf ..
+opcf $_obj_fluid_normal_override_N_and_P
+oporder -e geometryvopglobal1 geometryvopoutput1 switch1 parm1 intersect1 multiply1 subtract1 multiply2 primuvN compare1 mulconst1 bind1 dot1 compare2 multiply3 switch2 primuvP 
+opcf ..
+opset -p on $_obj_fluid_normal_override_N_and_P
+opcf $arg1
+
+# Node $_obj_fluid_normal_override_N (Sop/attribvop)
+set _obj_fluid_normal_override_N = `run("opadd -e -n -v attribvop override_N")`
+oplocate -x `$arg2 + 6.6507192551321026` -y `$arg3 + -4.3731826794803297` $_obj_fluid_normal_override_N
+opspareds '    parm {         name    "bindgroup"         baseparm         label   "Group"         export  none         bindselector uvselect "Modify Points"             "Select the points to affect and press Enter to complete."             0 1 0xffffffff 0 bindgrouptype 0     }     parm {         name    "bindgrouptype"         baseparm         label   "Group Type"         export  none     }     parm {         name    "bindclass"         baseparm         label   "Run Over"         export  none     }     parm {         name    "vex_numcount"         baseparm         label   "Number Count"         export  none     }     parm {         name    "vex_threadjobsize"         baseparm         label   "Thread Job Size"         export  none     }     group {         name    "stdswitcher3"         label   "Vex Setup"         grouptag { "sidefx::switcher" "stdswitcher" }          parm {             name    "vexsrc"             baseparm             label   "Vex Source"             export  all         }         parm {             name    "shoppath"             baseparm             label   "Shop Path"             export  all         }         parm {             name    "script"             baseparm             label   "Script"             export  all         }         parm {             name    "clear"             baseparm             label   "Re-load VEX Functions"             export  all         }         parm {             name    "vexsnippet"             baseparm             label   "Snippet"             export  none         }         parm {             name    "vex_strict"             baseparm             label   "Enforce Prototypes"             export  none         }         parm {             name    "vex_exportlist"             baseparm             label   "Attributes to Create"             export  none         }         parm {             name    "vop_compiler"             baseparm             label   "Compiler"             export  none         }         parm {             name    "vop_forcecompile"             baseparm             label   "Force Compile"             export  none         }         parm {             name    "vex_cwdpath"             baseparm             label   "Evaluation Node Path"             export  none         }         parm {             name    "vex_outputmask"             baseparm             label   "Export Parameters"             export  none         }         parm {             name    "vex_multithread"             baseparm             label   "Enable Multithreading"             export  none         }     }      group {         name    "stdswitcher3_1"         label   "Attribute Bindings"          parm {             name    "vex_precision"             baseparm             label   "VEX Precision"             export  none         }         parm {             name    "autobind"             baseparm             label   "Autobind by Name"             export  none         }         multiparm {             name    "bindings"             label    "Number of Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindname#"                 baseparm                 label   "Attribute Name"                 export  none             }             parm {                 name    "bindparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "groupautobind"             baseparm             label   "Autobind Groups by Name"             export  none         }         multiparm {             name    "groupbindings"             label    "Group Bindings"             baseparm             default 0             parmtag { "multistartoffset" "1" }              parm {                 name    "bindgroupname#"                 baseparm                 label   "Group Name"                 export  none             }             parm {                 name    "bindgroupparm#"                 baseparm                 label   "VEX Parameter"                 export  none             }         }          parm {             name    "vex_updatenmls"             baseparm             label   "Update Normals If Displaced"             export  none         }         parm {             name    "vex_matchattrib"             baseparm             label   "Attribute to Match"             export  none         }         parm {             name    "vex_inplace"             baseparm             label   "Compute Results In Place"             export  none         }         parm {             name    "vex_selectiongroup"             baseparm             label   "Output Selection Group"             export  none         }     }      parm {         name    "ptnum"         label   "Point Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "vtxnum"         label   "Vertex Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "primnum"         label   "Primitive Number"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "id"         label   "Id"         type    integer         invisible         default { "-1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numpt"         label   "Number of Points"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numvtx"         label   "Number of Vertices"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "numprim"         label   "Number of Prims"         type    integer         invisible         default { "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Time"         label   "Time"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "TimeInc"         label   "Time Inc"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Frame"         label   "Frame"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "life"         label   "Life"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "age"         label   "Age"         type    float         invisible         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput2"         label   "Second Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput3"         label   "Third Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput4"         label   "Fourth Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "OpInput1"         label   "First Input"         type    string         invisible         default { "" }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "uv"         label   "UV"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "P"         label   "P"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "v"         label   "Velocity"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "force"         label   "Force"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "Cd"         label   "Cd"         type    float         invisible         size    3         default { "1" "1" "1" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "N"         label   "N"         type    float         invisible         size    3         default { "0" "0" "0" }         range   { 0 10 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     }     parm {         name    "test_distance"         label   "test_distance"         type    float         default { "0" }         range   { 0 1 }         parmtag { "parmvop" "1" }         parmtag { "shaderparmcontexts" "cvex" }     } ' $_obj_fluid_normal_override_N
+opparm $_obj_fluid_normal_override_N  bindings ( 0 ) groupbindings ( 0 )
+chblockbegin
+chadd -t 41.708375041708379 41.708375041708379 $_obj_fluid_normal_override_N test_distance
+chkey -t 41.708375041708379 -v 0 -m 0 -a 0 -A 0 -T a  -F 'ch("../vdbfromparticlefluid3/particlesep")*3' $_obj_fluid_normal_override_N/test_distance
+chblockend
+opparm -V 20.0.751 $_obj_fluid_normal_override_N test_distance ( test_distance )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off $_obj_fluid_normal_override_N
+opexprlanguage -s hscript $_obj_fluid_normal_override_N
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N
+opcf $_obj_fluid_normal_override_N
+
+# Node $_obj_fluid_normal_override_N_geometryvopglobal1 (Vop/geometryvopglobal::2.0)
+set _obj_fluid_normal_override_N_geometryvopglobal1 = `run("opadd -e -n -v geometryvopglobal::2.0 geometryvopglobal1")`
+oplocate -x `$arg2 + -27.944600000000001` -y `$arg3 + 6.4550700000000001` $_obj_fluid_normal_override_N_geometryvopglobal1
+opset -d on -r on -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_geometryvopglobal1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_geometryvopglobal1
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_geometryvopglobal1
+
+# Node $_obj_fluid_normal_override_N_geometryvopoutput1 (Vop/geometryvopoutput)
+set _obj_fluid_normal_override_N_geometryvopoutput1 = `run("opadd -e -n -v geometryvopoutput geometryvopoutput1")`
+oplocate -x `$arg2 + 48.490600000000001` -y `$arg3 + 3.0344899999999999` $_obj_fluid_normal_override_N_geometryvopoutput1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_geometryvopoutput1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_geometryvopoutput1
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_geometryvopoutput1
+
+# Node $_obj_fluid_normal_override_N_switch1 (Vop/switch)
+set _obj_fluid_normal_override_N_switch1 = `run("opadd -e -n -v switch switch1")`
+oplocate -x `$arg2 + 39.7545` -y `$arg3 + 2.9594900000000002` $_obj_fluid_normal_override_N_switch1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_switch1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_switch1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_switch1
+
+# Node $_obj_fluid_normal_override_N_parm1 (Vop/parameter)
+set _obj_fluid_normal_override_N_parm1 = `run("opadd -e -n -v parameter parm1")`
+oplocate -x `$arg2 + -19.697199999999999` -y `$arg3 + -6.22072` $_obj_fluid_normal_override_N_parm1
+opparm -V 20.0.751 $_obj_fluid_normal_override_N_parm1 parmname ( test_distance ) exportcontext ( cvex )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_parm1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_parm1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_parm1
+
+# Node $_obj_fluid_normal_override_N_intersect1 (Vop/intersect::2.0)
+set _obj_fluid_normal_override_N_intersect1 = `run("opadd -e -n -v intersect::2.0 intersect1")`
+oplocate -x `$arg2 + 2.22526` -y `$arg3 + -5.8098599999999996` $_obj_fluid_normal_override_N_intersect1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_intersect1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_intersect1
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_intersect1
+
+# Node $_obj_fluid_normal_override_N_multiply1 (Vop/multiply)
+set _obj_fluid_normal_override_N_multiply1 = `run("opadd -e -n -v multiply multiply1")`
+oplocate -x `$arg2 + -4.3751300000000004` -y `$arg3 + 0.99445899999999998` $_obj_fluid_normal_override_N_multiply1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_multiply1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_multiply1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_multiply1
+
+# Node $_obj_fluid_normal_override_N_subtract1 (Vop/subtract)
+set _obj_fluid_normal_override_N_subtract1 = `run("opadd -e -n -v subtract subtract1")`
+oplocate -x `$arg2 + -5.0779500000000004` -y `$arg3 + 6.4550700000000001` $_obj_fluid_normal_override_N_subtract1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_subtract1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_subtract1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_subtract1
+
+# Node $_obj_fluid_normal_override_N_multiply2 (Vop/multiply)
+set _obj_fluid_normal_override_N_multiply2 = `run("opadd -e -n -v multiply multiply2")`
+oplocate -x `$arg2 + -15.536` -y `$arg3 + -1.66042` $_obj_fluid_normal_override_N_multiply2
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_multiply2
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_multiply2
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_multiply2
+
+# Node $_obj_fluid_normal_override_N_primuvN (Vop/primuv)
+set _obj_fluid_normal_override_N_primuvN = `run("opadd -e -n -v primuv primuvN")`
+oplocate -x `$arg2 + 7.9107200000000004` -y `$arg3 + -5.1052600000000004` $_obj_fluid_normal_override_N_primuvN
+opparm $_obj_fluid_normal_override_N_primuvN attrib ( N )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_primuvN
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_primuvN
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_primuvN
+
+# Node $_obj_fluid_normal_override_N_compare1 (Vop/compare)
+set _obj_fluid_normal_override_N_compare1 = `run("opadd -e -n -v compare compare1")`
+oplocate -x `$arg2 + 26.613` -y `$arg3 + 7.6812100000000001` $_obj_fluid_normal_override_N_compare1
+opparm -V 20.0.751 $_obj_fluid_normal_override_N_compare1 cmp ( neq ) input2_i ( -1 )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_compare1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_compare1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_compare1
+
+# Node $_obj_fluid_normal_override_N_mulconst1 (Vop/mulconst)
+set _obj_fluid_normal_override_N_mulconst1 = `run("opadd -e -n -v mulconst mulconst1")`
+oplocate -x `$arg2 + -15.1456` -y `$arg3 + -4.8156699999999999` $_obj_fluid_normal_override_N_mulconst1
+opparm $_obj_fluid_normal_override_N_mulconst1 mulconst ( 2 )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_mulconst1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_mulconst1
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_mulconst1
+
+# Node $_obj_fluid_normal_override_N_bind1 (Vop/bind)
+set _obj_fluid_normal_override_N_bind1 = `run("opadd -e -n -v bind bind1")`
+oplocate -x `$arg2 + 35.8613` -y `$arg3 + 7.4162100000000004` $_obj_fluid_normal_override_N_bind1
+opparm -V 20.0.751 $_obj_fluid_normal_override_N_bind1 parmname ( group_blend_mask ) parmtype ( int ) overridetype ( on ) useasparmdefiner ( on ) exportparm ( whenconnected ) exportcontext ( cvex )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_bind1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_bind1
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_bind1
+
+# Node $_obj_fluid_normal_override_N_dot1 (Vop/dot)
+set _obj_fluid_normal_override_N_dot1 = `run("opadd -e -n -v dot dot1")`
+oplocate -x `$arg2 + 18.582999999999998` -y `$arg3 + -0.17574999999999999` $_obj_fluid_normal_override_N_dot1
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_dot1
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_dot1
+opuserdata -n '___Version___' -v '' $_obj_fluid_normal_override_N_dot1
+
+# Node $_obj_fluid_normal_override_N_compare2 (Vop/compare)
+set _obj_fluid_normal_override_N_compare2 = `run("opadd -e -n -v compare compare2")`
+oplocate -x `$arg2 + 26.613` -y `$arg3 + 5.4603299999999999` $_obj_fluid_normal_override_N_compare2
+opparm -V 20.0.751 $_obj_fluid_normal_override_N_compare2 cmp ( gt )
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_compare2
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_compare2
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_compare2
+
+# Node $_obj_fluid_normal_override_N_multiply3 (Vop/multiply)
+set _obj_fluid_normal_override_N_multiply3 = `run("opadd -e -n -v multiply multiply3")`
+oplocate -x `$arg2 + 31.908200000000001` -y `$arg3 + 7.2980299999999998` $_obj_fluid_normal_override_N_multiply3
+opset -d off -r off -h off -f off -y off -t off -l off -s off -u off -F on -c on -e on -b off -L off -M off -H on -E off $_obj_fluid_normal_override_N_multiply3
+opexprlanguage -s hscript $_obj_fluid_normal_override_N_multiply3
+opuserdata -n '___Version___' -v '20.0.751' $_obj_fluid_normal_override_N_multiply3
+opcf ..
+opcf $_obj_fluid_normal_override_N
+oporder -e geometryvopglobal1 geometryvopoutput1 switch1 parm1 intersect1 multiply1 subtract1 multiply2 primuvN compare1 mulconst1 bind1 dot1 compare2 multiply3 
+opcf ..
+opset -p on $_obj_fluid_normal_override_N
+
+opcf $arg1
+opwire -n $_obj_fluid_normal_merge6 -0 $_obj_fluid_normal_INNER_BOTTLE1
+opcf $arg1
+opwire -n $_obj_fluid_normal_smooth1 -0 $_obj_fluid_normal_attribtransfer1
+opwire -n $_obj_fluid_normal_null14 -1 $_obj_fluid_normal_attribtransfer1
+opcf $arg1
+opwire -n $_obj_fluid_normal_convertvdb3 -0 $_obj_fluid_normal_normal6
+opcf $arg1
+opwire -n $_obj_fluid_normal_grouppromote1 -0 $_obj_fluid_normal_smooth1
+opcf $arg1
+opwire -n $_obj_fluid_normal_reverse_N -0 $_obj_fluid_normal_peak1
+opcf $arg1
+opwire -n $_obj_fluid_normal_vdbsmoothsdf1 -0 $_obj_fluid_normal_convertvdb3
+opcf $arg1
+opwire -n $_obj_fluid_normal_INNER_BOTTLE1 -0 $_obj_fluid_normal_reverse_N
+opcf $arg1
+opwire -n $_obj_fluid_normal_override_N_and_P -0 $_obj_fluid_normal_grouppromote1
+opcf $arg1
+opwire -n $_obj_fluid_normal_override_N -0 $_obj_fluid_normal_groupexpand5
+opcf $arg1
+opwire -n $_obj_fluid_normal_groupexpand5 -0 $_obj_fluid_normal_override_N_and_P
+opwire -n $_obj_fluid_normal_peak1 -1 $_obj_fluid_normal_override_N_and_P
+opcf $_obj_fluid_normal_override_N_and_P
+opwire -n $_obj_fluid_normal_override_N_and_P_switch2 -0 $_obj_fluid_normal_override_N_and_P_geometryvopoutput1
+opwire -n $_obj_fluid_normal_override_N_and_P_switch1 -4 $_obj_fluid_normal_override_N_and_P_geometryvopoutput1
+opwire -n $_obj_fluid_normal_override_N_and_P_multiply3 -0 $_obj_fluid_normal_override_N_and_P_switch1
+opwire -n -o 8 $_obj_fluid_normal_override_N_and_P_geometryvopglobal1 -1 $_obj_fluid_normal_override_N_and_P_switch1
+opwire -n $_obj_fluid_normal_override_N_and_P_primuvN -2 $_obj_fluid_normal_override_N_and_P_switch1
+opwire -n -o 19 $_obj_fluid_normal_override_N_and_P_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_and_P_intersect1
+opwire -n $_obj_fluid_normal_override_N_and_P_subtract1 -2 $_obj_fluid_normal_override_N_and_P_intersect1
+opwire -n $_obj_fluid_normal_override_N_and_P_multiply1 -3 $_obj_fluid_normal_override_N_and_P_intersect1
+opwire -n -o 8 $_obj_fluid_normal_override_N_and_P_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_and_P_multiply1
+opwire -n $_obj_fluid_normal_override_N_and_P_mulconst1 -1 $_obj_fluid_normal_override_N_and_P_multiply1
+opwire -n $_obj_fluid_normal_override_N_and_P_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_and_P_subtract1
+opwire -n $_obj_fluid_normal_override_N_and_P_multiply2 -1 $_obj_fluid_normal_override_N_and_P_subtract1
+opwire -n -o 8 $_obj_fluid_normal_override_N_and_P_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_and_P_multiply2
+opwire -n $_obj_fluid_normal_override_N_and_P_parm1 -1 $_obj_fluid_normal_override_N_and_P_multiply2
+opwire -n -o 19 $_obj_fluid_normal_override_N_and_P_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_and_P_primuvN
+opwire -n -o 1 $_obj_fluid_normal_override_N_and_P_intersect1 -2 $_obj_fluid_normal_override_N_and_P_primuvN
+opwire -n -o 2 $_obj_fluid_normal_override_N_and_P_intersect1 -3 $_obj_fluid_normal_override_N_and_P_primuvN
+opwire -n -o 1 $_obj_fluid_normal_override_N_and_P_intersect1 -0 $_obj_fluid_normal_override_N_and_P_compare1
+opwire -n $_obj_fluid_normal_override_N_and_P_parm1 -0 $_obj_fluid_normal_override_N_and_P_mulconst1
+opwire -n $_obj_fluid_normal_override_N_and_P_multiply3 -0 $_obj_fluid_normal_override_N_and_P_bind1
+opwire -n -o 8 $_obj_fluid_normal_override_N_and_P_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_and_P_dot1
+opwire -n $_obj_fluid_normal_override_N_and_P_primuvN -1 $_obj_fluid_normal_override_N_and_P_dot1
+opwire -n $_obj_fluid_normal_override_N_and_P_dot1 -0 $_obj_fluid_normal_override_N_and_P_compare2
+opwire -n $_obj_fluid_normal_override_N_and_P_compare1 -0 $_obj_fluid_normal_override_N_and_P_multiply3
+opwire -n $_obj_fluid_normal_override_N_and_P_compare2 -1 $_obj_fluid_normal_override_N_and_P_multiply3
+opwire -n $_obj_fluid_normal_override_N_and_P_multiply3 -0 $_obj_fluid_normal_override_N_and_P_switch2
+opwire -n $_obj_fluid_normal_override_N_and_P_geometryvopglobal1 -1 $_obj_fluid_normal_override_N_and_P_switch2
+opwire -n $_obj_fluid_normal_override_N_and_P_primuvP -2 $_obj_fluid_normal_override_N_and_P_switch2
+opwire -n -o 19 $_obj_fluid_normal_override_N_and_P_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_and_P_primuvP
+opwire -n -o 1 $_obj_fluid_normal_override_N_and_P_intersect1 -2 $_obj_fluid_normal_override_N_and_P_primuvP
+opwire -n -o 2 $_obj_fluid_normal_override_N_and_P_intersect1 -3 $_obj_fluid_normal_override_N_and_P_primuvP
+opcf ..
+opcf $arg1
+opwire -n $_obj_fluid_normal_normal6 -0 $_obj_fluid_normal_override_N
+opwire -n $_obj_fluid_normal_reverse_N -1 $_obj_fluid_normal_override_N
+opcf $_obj_fluid_normal_override_N
+opwire -n $_obj_fluid_normal_override_N_switch1 -4 $_obj_fluid_normal_override_N_geometryvopoutput1
+opwire -n $_obj_fluid_normal_override_N_multiply3 -0 $_obj_fluid_normal_override_N_switch1
+opwire -n -o 8 $_obj_fluid_normal_override_N_geometryvopglobal1 -1 $_obj_fluid_normal_override_N_switch1
+opwire -n $_obj_fluid_normal_override_N_primuvN -2 $_obj_fluid_normal_override_N_switch1
+opwire -n -o 19 $_obj_fluid_normal_override_N_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_intersect1
+opwire -n $_obj_fluid_normal_override_N_subtract1 -2 $_obj_fluid_normal_override_N_intersect1
+opwire -n $_obj_fluid_normal_override_N_multiply1 -3 $_obj_fluid_normal_override_N_intersect1
+opwire -n -o 8 $_obj_fluid_normal_override_N_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_multiply1
+opwire -n $_obj_fluid_normal_override_N_mulconst1 -1 $_obj_fluid_normal_override_N_multiply1
+opwire -n $_obj_fluid_normal_override_N_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_subtract1
+opwire -n $_obj_fluid_normal_override_N_multiply2 -1 $_obj_fluid_normal_override_N_subtract1
+opwire -n -o 8 $_obj_fluid_normal_override_N_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_multiply2
+opwire -n $_obj_fluid_normal_override_N_parm1 -1 $_obj_fluid_normal_override_N_multiply2
+opwire -n -o 19 $_obj_fluid_normal_override_N_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_primuvN
+opwire -n -o 1 $_obj_fluid_normal_override_N_intersect1 -2 $_obj_fluid_normal_override_N_primuvN
+opwire -n -o 2 $_obj_fluid_normal_override_N_intersect1 -3 $_obj_fluid_normal_override_N_primuvN
+opwire -n -o 1 $_obj_fluid_normal_override_N_intersect1 -0 $_obj_fluid_normal_override_N_compare1
+opwire -n $_obj_fluid_normal_override_N_parm1 -0 $_obj_fluid_normal_override_N_mulconst1
+opwire -n $_obj_fluid_normal_override_N_multiply3 -0 $_obj_fluid_normal_override_N_bind1
+opwire -n -o 8 $_obj_fluid_normal_override_N_geometryvopglobal1 -0 $_obj_fluid_normal_override_N_dot1
+opwire -n $_obj_fluid_normal_override_N_primuvN -1 $_obj_fluid_normal_override_N_dot1
+opwire -n $_obj_fluid_normal_override_N_dot1 -0 $_obj_fluid_normal_override_N_compare2
+opwire -n $_obj_fluid_normal_override_N_compare1 -0 $_obj_fluid_normal_override_N_multiply3
+opwire -n $_obj_fluid_normal_override_N_compare2 -1 $_obj_fluid_normal_override_N_multiply3
+opcf ..
+
+set oidx = 0
+if ($argc >= 9 && "$arg9" != "") then
+    set oidx = $arg9
+endif
+
+if ($argc >= 5 && "$arg4" != "") then
+    set output = $_obj_fluid_normal_attribtransfer1
+    opwire -n $output -$arg5 $arg4
+endif
+if ($argc >= 6 && "$arg6" != "") then
+    set input = $_obj_fluid_normal_INNER_BOTTLE1
+    if ($arg8) then
+        opwire -n -i $arg6 -0 $input
+    else
+        opwire -n -o $oidx $arg6 -0 $input
+    endif
+endif
+opcf $saved_path
+'''
+hou.hscript(h_preamble + h_extra_args + h_cmd)
+]]></script>
+  </tool>
+</shelfDocument>

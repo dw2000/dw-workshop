@@ -1,0 +1,12 @@
+# dw-workshop
+
+VFX tools and examples by David Wanger.
+
+- `misc_Houdini`: shelf tools, example scenes, Python and VEX snippets
+- `misc_Nuke`: gizmos, node setups and Python
+
+The Houdini pipeline that used to be in `pipeline/` now has its own repositories,
+which are currently private:
+
+- [DW_pipeline](https://github.com/dw2000/DW_pipeline): the per-job pipeline
+- [DW_local_pipeline](https://github.com/dw2000/DW_local_pipeline): tools shared by every job
