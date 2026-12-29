@@ -3,6 +3,7 @@
 VFX tools and examples by David Wanger.
 
 - `misc_Houdini`: shelf tools, example scenes, Python and VEX snippets
+  - [`hip_file_size`](misc_Houdini/hip_file_size): shows which nodes take up the space in a scene file
 - `misc_Nuke`: gizmos, node setups and Python
 
 The Houdini pipeline that used to be in `pipeline/` now has its own repositories,

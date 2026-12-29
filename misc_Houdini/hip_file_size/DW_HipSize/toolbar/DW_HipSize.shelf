@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shelfDocument>
+  <!-- This file contains definitions of shelves, toolbars, and tools.
+ It should not be hand-edited when it is being used by the application.
+ Note, that two definitions of the same element are not allowed in
+ a single file. -->
+
+  <toolshelf name="DW_HipSize_shelf" label="DW Hip Size">
+    <memberTool name="DW_HipSize"/>
+  </toolshelf>
+
+  <tool name="DW_HipSize" label="Hip File Size" icon="BUTTONS_info">
+    <helpText><![CDATA[= Hip File Size =
+
+"""Shows which nodes take up the space in the open scene's .hip file."""
+
+== Overview ==
+
+Opens a window that lists every node and network by the bytes it adds to the scene file, like the Performance Monitor does for cook time. Double-click a row to go to that node.
+
+It reads the saved file and cooks nothing. Turn on Include unsaved changes to measure the scene as it is now.
+
+The same window is in the pane tab menu as DW Hip File Size.
+
+Runs DW_HipSizeWindow.show().]]></helpText>
+    <script scriptType="python"><![CDATA[import DW_HipSizeWindow
+DW_HipSizeWindow.show()]]></script>
+  </tool>
+</shelfDocument>
