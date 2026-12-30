@@ -11,3 +11,6 @@ which are currently private:
 
 - [DW_pipeline](https://github.com/dw2000/DW_pipeline): the per-job pipeline
 - [DW_local_pipeline](https://github.com/dw2000/DW_local_pipeline): tools shared by every job
+
+The Houdini bridge, which lets Claude run Python in an open Houdini session, has
+its own repository: [houdini-bridge](https://github.com/dw2000/houdini-bridge).
